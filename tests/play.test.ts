@@ -5,7 +5,7 @@ import { Lobby, WAIT, type Field, type FieldEvents, type Host, type Player } fro
 import { IN, LOADERS } from '../src/core/field.ts';
 import { MECHS, newMech } from '../src/core/mechs.ts';
 import { DEFAULT_ROBOT, SENSORS, newSensor, type Sensor, type SensorKind } from '../src/core/robot.ts';
-import type { Routine } from '../src/core/routine.ts';
+import { overlap, type Routine } from '../src/core/routine.ts';
 import { BTN, Session } from '../src/core/session.ts';
 import { Clock } from '../src/net/client.ts';
 import { Packer, ROUTINE, SENSOR, Teller, Unpacker, heed, slim, tooLong, tooManySensors, type FromServer, type Plan, type ToServer } from '../src/net/messages.ts';
@@ -55,6 +55,27 @@ describe('rooms', () => {
   });
   it('stops people who guess codes', () => { const { l, say, notes } = hall(), a = l.add('A'), b = l.add('B'); say(a, { t: 'create', size: 1, fill: null, robot }); const code = l.view(a).room!.code; for (let i = 0; i < 9; i++) say(b, { t: 'join', code: 'ZZZZZ', robot }); say(b, { t: 'join', code, robot }); expect(b.room).toBeNull(); expect(notes(b).at(-1)).toMatch(/Wait a minute/); });
   it('does not let a queue match be joined or changed by code', () => { const { l, go, queue, say } = hall(), [a, b, c] = ['A', 'B', 'C'].map(n => l.add(n)); queue(a); queue(b); go(0.2); say(c, { t: 'join', code: a.room!.code, robot }); expect(c.room).toBeNull(); expect(l.view(a).room!.code).toBe(''); say(a, { t: 'fill', fill: 'easy' }); expect(a.room!.fill).toBeNull(); });
+  it('keeps a joiner out of a full queue room instead of seating them in a room that is gone', () => {
+    const { l, go, queue, say, notes } = hall(), [a, b] = ['A', 'B'].map(n => l.add(n)); queue(a); queue(b); go(0.2);
+    const code = a.room!.code; // the code of the queue room, which the view hides
+    l.drop(a); go(WAIT.free + 0.4); // A is away long enough for somebody else to take the seat
+    const c = l.add('C'); say(c, { t: 'join', code, robot });
+    expect(c.room).toBeNull(); expect(notes(c).at(-1)).toMatch(/no room/);
+    expect(l.rooms.size).toBe(1); expect(a.room).toBe(b.room); expect(a.room).not.toBeNull(); // the room went on; nobody sits in a ghost
+    expect(c.wait).toBeNull();
+  });
+  it('seats a joiner in a full room without beginning the match under them', () => {
+    const { l, say, ready, opened, go } = hall(), a = l.add('A'), b = l.add('B');
+    say(a, { t: 'create', size: 1, fill: 'easy', robot }); const code = l.view(a).room!.code;
+    say(b, { t: 'join', code, robot });
+    ready(a); l.drop(b); go(WAIT.free + 0.4); // B is away long enough to be taken over, and A is ready
+    const c = l.add('C'); say(c, { t: 'join', code, robot });
+    expect(c.room).toBe(a.room); expect(l.rooms.get(code) === a.room).toBe(true); // a live room, not a ghost
+    expect(l.players.has(b)).toBe(false);
+    expect(opened).toHaveLength(0); expect(c.room!.phase).toBe('wait'); // the match waits for the joiner
+    ready(c); expect(opened).toHaveLength(1); // and begins once everybody readies
+    expect(opened[0].setup.robots.filter(r => r.driver === 'human')).toHaveLength(2);
+  });
 });
 describe('host and computers', () => {
   const pair = (size: 1 | 2 = 2) => { const x = hall(), a = x.l.add('A'), b = x.l.add('B'); x.say(a, { t: 'create', size, fill: null, robot }); const code = x.l.view(a).room!.code; x.say(b, { t: 'join', code, robot }); return { ...x, a, b, code, free: x.l.view(a).room!.seats.map((s, i) => ({ s, i })).filter(q => !q.s.name).map(q => q.i) }; };
@@ -128,6 +149,16 @@ describe('autonomous', () => {
   it('lets the computer drive at the level of the match, or stand still', () => { const { ps: [a, b], ready2, opened, at } = room(2, 2, 'easy'); ready2(a); ready2(b, { by: 'still' }); const r = opened[0].setup.robots; expect(r[at(a)].autonAi).toBe('easy'); expect(r[at(b)].autonAi).toBeNull(); expect(r.filter(q => q.ai === 'easy')).toHaveLength(2); });
   it('keeps partners out of each other', () => {
     const { ps, ready2, opened, notes, at } = room(2, 4), mates = ps.filter(p => at(p) < 2), rest = ps.filter(p => at(p) >= 2); ready2(mates[0], run()); ready2(mates[1], run(rt(-58, -14))); expect(notes(mates[1]).at(-1)).toMatch(/starts where/); expect(mates[1].room!.seats[at(mates[1])].ready).toBe(false); ready2(mates[1]); rest.forEach(p => ready2(p)); const r = opened[0].setup.robots; expect(r[at(mates[0])].start).toMatchObject({ x: -60, y: -6 }); expect(r[at(mates[1])].start).toMatchObject({ x: -6, y: -60 });
+  });
+  it('checks the usual places against the poses the robots really take', () => {
+    const { ps, ready2, opened, at } = room(2, 4); // A and C sit red, B and D blue
+    ready2(ps[0], run(rt(-30, -30))); ready2(ps[1], run(rt(-6, -60))); ready2(ps[2]); ready2(ps[3]);
+    const r = opened[0].setup.robots;
+    expect(r[at(ps[0])].start).toEqual({ x: -30, y: -30, heading: 90 }); // a red routine keeps its start
+    expect(r[at(ps[1])].start).toEqual({ x: 6, y: 60, heading: 270 }); // a blue routine's start is turned, as begin() seats it
+    expect(r[at(ps[2])].start).toMatchObject({ x: -60, y: -6 }); // the other red took the first usual place, free of the routine
+    expect(r[at(ps[3])].start).toMatchObject({ x: 60, y: 6 }); // the other blue took the turned one
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) expect(overlap(r[i].start, r[i].config, r[j].start, r[j].config), `${i}/${j}`).toBe(false); // nobody stands on anybody, red or blue
   });
   it('refuses a start on the other side, in the wall or in a goal', () => { const { ps: [a], ready2, notes } = room(1, 1); for (const [q, why] of [[rt(60, 6), /Autonomous Line/], [rt(-70, -6), /wall/], [rt(-47.09, -23.55), /goal/]] as const) { ready2(a, run(q)); expect(notes(a).at(-1)).toMatch(why); expect(a.room!.seats.some(s => s.ready)).toBe(false); } });
 });
