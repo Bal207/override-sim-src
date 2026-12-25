@@ -1,0 +1,216 @@
+// Three.js view of the field. World space matches the simulator: metres, +x right, +y away from the audience, +z up.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HALF, IN, LOADERS, QUADS, quadAlliance, type Color } from '../core/field.ts';
+import { wheels, type RobotConfig } from '../core/robot.ts';
+import { mountOrigin, robotTree, type Geom } from '../core/parts.ts';
+import { MAT, STEEL, loadVex, metal, part, sensorBody, wheel } from './vex.ts';
+import { smooth } from './shape.ts';
+import { cadObject } from './cad.ts';
+import { Playback, type Stamp } from './playback.ts';
+import type { FromWorker } from '../worker/protocol.ts';
+
+export type { View }; import type { View } from './controls.ts';
+export const PIN_COLORS: Record<Color, string> = { R: '#d0122c', B: '#0086cf', Y: '#f6d200' };
+export const PLAN_HALF = 2.02; // metres from centre to the edge of the plan view
+type Beams = [number[], number[]][];
+/** Pieces below this height are not on show: they wait beside the field (HIDDEN in worker/picture.ts). */
+const GONE = -1;
+type Ready = Extract<FromWorker, { t: 'ready' }>;
+const V = THREE.Vector3;
+const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...o });
+
+export function tileTexture() {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!;
+  g.fillStyle = '#8e9294'; g.fillRect(0, 0, S, S);
+  const d = g.getImageData(0, 0, S, S); let s = 7; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const n = (s / 2147483647 - 0.5) * 16; for (let k = 0; k < 3; k++) d.data[i + k] += n; } g.putImageData(d, 0, 0);
+  g.strokeStyle = '#74787a'; g.lineWidth = 3.5; // interlocking edge teeth along each tile border
+  const n = 22, w = S / n, h = w * 0.45;
+  g.beginPath();
+  for (const off of [0, S]) for (let i = 0; i < n; i++) { const a = i * w, d = i % 2 ? h : -h; // step in or out, then along
+    g.moveTo(a, off - h); g.lineTo(a, off + h); g.moveTo(a, off + d); g.lineTo(a + w, off + d); g.moveTo(off - h, a); g.lineTo(off + h, a); g.moveTo(off + d, a); g.lineTo(off + d, a + w); }
+  g.stroke();
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
+
+function plate(text: string, color: string) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d')!; g.fillStyle = color; g.fillRect(0, 0, 256, 96); g.fillStyle = '#fff'; g.font = '700 58px "Archivo Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 });
+}
+const deg = Math.PI / 180;
+/** Clear polycarbonate. */ const CLEAR = std('#cfe3ea', { transparent: true, opacity: 0.38, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false });
+/** Visual robot. Every shape comes from the same list the physics uses; parts follow the simulated bodies of the same name. */
+export function robotVisual(cfg: RobotConfig, alliance: 'red' | 'blue', index: number) {
+  const tint = alliance === 'red' ? PIN_COLORS.R : PIN_COLORS.B, tree = robotTree(cfg), ws = wheels(cfg), spin: THREE.Object3D[] = [], sensors: (THREE.Object3D | null)[] = [], cad: THREE.Object3D[] = [], bodies = new Map<string, THREE.Group>(), ghosts: { like: string; shift: THREE.Vector3; hang: THREE.Vector3 | null; g: THREE.Group }[] = [];
+  const mates: { o: THREE.Object3D; by: number; k: number }[] = [], all = cfg.drive.groups.flatMap(g => g.wheels);
+  const draw = (q: Geom): THREE.Object3D | null => {
+    if (!q.look) return null; let o: THREE.Object3D;
+    if (q.wheel !== undefined) { const w = all[q.wheel]; o = new THREE.Group(); const m = wheel(w.dia, w.type, w.roller); if (q.gear) m.add(at(part(`gear${q.gear.teeth}`), 0, q.gear.y, 0)); o.add(m); spin[q.wheel] = m; }
+    else if (q.look === 'part') { o = new THREE.Group(); const m = part(q.part!, q.rpm); if (q.scale) m.scale.set(...q.scale); o.add(m); if (q.spin) mates.push({ o: m, ...q.spin }); }
+    else if (q.look === 'flex' && q.wheels) { const n = q.wheels, step = q.d[1] / n, k = q.d[0] / 0.028; o = new THREE.Group(); for (let i = 0; i < n; i++) { const w = at(part('flex'), 0, (i - (n - 1) / 2) * step, 0); w.scale.set(k, Math.min(1, (step * 0.96) / 0.0127), k); o.add(w); } }
+    else if (q.look === 'flex') o = new THREE.Group().add(...[-0.036, -0.012, 0.012, 0.036].map(y => at(part('flex'), 0, y, 0)));
+    else if (q.s === 'cyl') o = new THREE.Mesh(new THREE.CylinderGeometry(q.d[0], q.d[0], q.d[1], 36), STEEL);
+    else if (q.look === 'beam') { const across = [0, 1, 2].sort((a, b) => q.d[b] - q.d[a])[2]; o = metal(q.d, q.open ?? (q.p[across] > 0 ? -1 : 1)); }
+    else o = new THREE.Mesh(new THREE.BoxGeometry(...q.d), q.look === 'pad' ? MAT : q.look === 'clear' ? CLEAR : STEEL);
+    o.position.set(...q.p); if (q.r) o.rotation.set(q.r[0] * deg, q.r[1] * deg, q.r[2] * deg, 'ZYX'); return o;
+  };
+  const show = !cfg.hideBuiltin;
+  for (const b of tree.bodies) { const g = new THREE.Group(); if (show) for (const q of b.geoms) { const o = draw(q); if (o) g.add(o); } bodies.set(b.name, g); }
+  if (show) for (const h of tree.ghosts) { const g = new THREE.Group(); for (const q of h.geoms) { const o = draw(q); if (o) g.add(o); } ghosts.push({ like: h.like, shift: new V(...h.shift), hang: h.hang ? new V(...h.hang) : null, g }); }
+  if (show) { const face = plate(`${alliance === 'red' ? 'R' : 'B'}${index + 1}`, tint), y = (cfg.frame.widthIn * IN) / 2 + 0.001; for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.043), face); m.position.set(-0.05, s * y, 0.096); m.rotation.set(Math.PI / 2, s > 0 ? Math.PI : 0, 0); bodies.get('base')!.add(m); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.043), face); m.position.set(-(cfg.frame.lengthIn * IN) / 2 - 0.002, 0, 0.055); m.rotation.set(Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); m.rotation.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V(0, -1, 0), new V(0, 0, 1), new V(-1, 0, 0))); bodies.get('base')!.add(m); }
+  for (const s of cfg.sensors) { // small housings where each sensor is mounted
+    const o = mountOrigin(cfg, s.on), g = new THREE.Group(); g.position.set(o[0] + s.x * IN, o[1] + s.y * IN, o[2] + s.z * IN); g.rotation.set(0, -s.pitch * deg, s.yaw * deg, 'ZYX');
+    if (s.reads === 'wheel') { const dia = (s.dia ?? 2) * IN, w = wheel(s.dia ?? 2, 'omni'), body = sensorBody(s.kind); g.position.z = dia / 2; g.rotation.set(0, 0, s.yaw * deg); body.position.y = -0.0135; g.add(w, body); }
+    else if (s.reads === 'lift' || s.reads === 'wrist' || s.reads === 'bottom' || s.reads === 'top') { sensors.push(null); continue; }
+    else g.add(sensorBody(s.kind));
+    bodies.get(s.on)!.add(g); sensors.push(g);
+  }
+  const field = new THREE.Group(); for (const c of cfg.cad) { const o = cadObject(c), m = c.on === 'field' ? field : bodies.get(c.on)!; cad.push(o); if (c.on !== 'field') { const p = mountOrigin(cfg, c.on); const g = new THREE.Group(); g.position.set(...p); g.add(o); m.add(g); } else if (!index) m.add(o); }
+  for (const g of [...bodies.values(), ...ghosts.map(x => x.g), field]) g.traverse(o => { o.castShadow = o.receiveShadow = true; });
+  return { bodies, ghosts, spin, mates, field, tree, wheels: ws, sensors, cad };
+}
+/** Frees the graphics memory of everything under `o`. Shared shapes are uploaded again when next drawn. */
+export const release = (o: THREE.Object3D) => o.traverse(x => { if (x instanceof THREE.Mesh || x instanceof THREE.LineSegments) { x.geometry.dispose(); for (const m of [x.material].flat() as THREE.MeshStandardMaterial[]) { m.map?.dispose(); m.dispose(); } } if (x instanceof THREE.InstancedMesh) x.dispose(); });
+/** Places a robot's parts at rest, for the builder view. */
+export function poseAtRest(v: ReturnType<typeof robotVisual>, lift = 0, wrist = 0, /** other joints by name */ joints: Record<string, number> = {}) {
+  const at = new Map<string, THREE.Matrix4>(), one = new V(1, 1, 1);
+  for (const b of v.tree.bodies) {
+    const m = new THREE.Matrix4(), j = b.joint, link = v.tree.links.find(l => l.a === j?.name), q = !j ? 0 : j.name === 'lift1' ? lift : link?.b === 'lift1' ? lift * link.k : j.name === 'wrist' ? wrist : j.name === 'fL' || j.name === 'fR' ? 0.012 : joints[j.name] ?? (link ? (joints[link.b] ?? 0) * link.k : 0);
+    const rot = b.quat ? new THREE.Quaternion(b.quat[1], b.quat[2], b.quat[3], b.quat[0]) : new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), b.tilt ?? 0), p = new V(...b.p); if (j?.type === 'hinge') rot.multiply(new THREE.Quaternion().setFromAxisAngle(new V(...j.axis), q)); if (j?.type === 'slide') p.add(new V(...j.axis).multiplyScalar(q));
+    m.compose(p, rot, one); if (b.parent) m.premultiply(at.get(b.parent)!); at.set(b.name, m); const g = v.bodies.get(b.name)!; m.decompose(g.position, g.quaternion, g.scale);
+  }
+  for (const h of v.ghosts) { const g = v.bodies.get(h.like)!; h.g.position.copy(g.position).add(h.shift); if (h.hang) h.g.position.add(h.hang.clone().applyQuaternion(g.quaternion)); else h.g.quaternion.copy(g.quaternion); }
+}
+
+/** Critically damped spring: moves `x` to `to` in about `time` seconds, never overshooting, the same at any frame rate. */
+export function ease(x: number, v: number, to: number, time: number, dt: number): [number, number] { const w = 2 / time, e = Math.exp(-w * dt), d = x - to, q = (v + w * d) * dt; return [to + (d + q) * e, (v - w * q) * e]; }
+export class FieldScene {
+  view: View = 'driver'; readonly dom: HTMLCanvasElement; alliance: 'red' | 'blue' = 'red';
+  private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private persp = new THREE.PerspectiveCamera(50, 1, 0.02, 60); private ortho = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 20); private orbit: OrbitControls;
+  private geo: Record<string, THREE.BufferGeometry> = {}; private live = new THREE.Group(); private ready: Ready | null = null;
+  private pinMesh: THREE.InstancedMesh | null = null; private cupDark: THREE.InstancedMesh | null = null; private cupClear: THREE.InstancedMesh | null = null;
+  private follow: [number, THREE.Object3D][] = []; private spin: { spin: THREE.Object3D[]; mates: { o: THREE.Object3D; by: number; k: number }[] }[] = []; private ghosts: { b: number; root: number; shift: THREE.Vector3; hang: THREE.Vector3 | null; g: THREE.Object3D }[] = []; private beams = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#0a6bd8', transparent: true, opacity: 0.85 })); private base: THREE.Object3D | null = null; private eye = new V(-3, 0, 1.65); private aim = new V();
+  loaded: Promise<void>;
+  constructor(host: HTMLElement) {
+    const r = (this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })); this.dom = r.domElement; host.append(this.dom);
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0; r.setPixelRatio(Math.min(2, devicePixelRatio));
+    this.persp.up.set(0, 0, 1); this.ortho.up.set(0, 1, 0); this.ortho.position.set(0, 0, 8); this.ortho.lookAt(0, 0, 0);
+    const s = this.scene; s.background = new THREE.Color('#d3d8da'); s.fog = this.fog;
+    const pm = new THREE.PMREMGenerator(r), env = new RoomEnvironment(); s.environment = pm.fromScene(env, 0.04).texture; s.environmentIntensity = 0.62; s.environmentRotation.x = Math.PI / 2;
+    const sun = new THREE.DirectionalLight('#fff', 1.9); sun.position.set(-1.6, -1.2, 5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.004; sun.shadow.radius = 3;
+    Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 9 }); s.add(sun, new THREE.HemisphereLight('#fff', '#9aa0a3', 0.55));
+    const hall = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), this.hall); hall.position.z = -0.017; hall.receiveShadow = true;
+    const tex = tileTexture(); tex.repeat.set((HALF * 2) / 0.6096, (HALF * 2) / 0.6096); const o = 3 - HALF / 0.6096; tex.offset.set(o, o);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 0.03, HALF * 2 + 0.03), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 })); floor.receiveShadow = true; s.add(hall, floor, this.live);
+    this.orbit = new OrbitControls(this.persp, this.dom); Object.assign(this.orbit, { enableDamping: true, maxPolarAngle: 1.52, minDistance: 0.3, maxDistance: 9, enabled: false });
+    this.loaded = this.load(); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(host); this.resize();
+  }
+  private fixed: THREE.Object3D | null = null;
+  private async load() {
+    const L = new GLTFLoader(), [parts, field] = await Promise.all([L.loadAsync(`${import.meta.env.BASE_URL}models/parts.glb`), L.loadAsync(`${import.meta.env.BASE_URL}models/field.glb`), loadVex()]);
+    parts.scene.traverse(o => { if (o instanceof THREE.Mesh) this.geo[o.name] = smooth(o.geometry, 0.6); });
+    field.scene.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry = smooth(o.geometry, 0.6); o.castShadow = !o.name.startsWith('tape') && o.name !== 'tags'; o.receiveShadow = true; (o.material as THREE.MeshStandardMaterial).color.convertSRGBToLinear(); // the export stores display colours
+      if (o.name.startsWith('tape')) { const m = o.material as THREE.MeshStandardMaterial; m.polygonOffset = true; m.polygonOffsetFactor = -2; } } });
+    this.scene.add(this.fixed = field.scene);
+    for (const n of ['pinHalf', 'cupHalf', 'toggle', 'loader']) if (!this.geo[n]) throw new Error(`parts.glb has no "${n}"`);
+  }
+  /** Builds the moving objects for a new match. Call after `loaded`. */
+  setup(m: Ready, robots: { config: RobotConfig; alliance: 'red' | 'blue' }[], bare = false, /** the robot the cameras follow */ me = 0) {
+    this.fixed?.traverse(o => { if (/^goal|^tags/.test(o.name)) o.visible = !bare; });
+    release(this.live); this.live.clear(); this.follow = []; this.spin = []; this.ghosts = []; this.ready = m; this.play.clear(); this.cam.fresh = true; this.live.add(this.beams); this.showBeams([]);
+    const of = new Map(m.kinds.map((k, i) => [k, i])), g = this.geo, inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => { const x = new THREE.InstancedMesh(geo, mat, n); x.frustumCulled = false; x.castShadow = x.receiveShadow = true; this.live.add(x); return x; };
+    const pins = (this.pinMesh = inst(g.pinHalf, std('#fff', { roughness: 0.42 }), m.pins.length * 2)); m.pins.forEach((p, i) => { pins.setColorAt(i * 2, new THREE.Color(PIN_COLORS[p.top])); pins.setColorAt(i * 2 + 1, new THREE.Color(PIN_COLORS[p.bottom])); });
+    this.cupDark = inst(g.cupHalf, std('#3b4044', { roughness: 0.5, side: THREE.DoubleSide }), m.cups.length);
+    this.cupClear = inst(g.cupHalf, std('#dfe9ee', { transparent: true, opacity: 0.34, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false }), m.cups.length); this.cupClear.castShadow = false; this.cupClear.renderOrder = 2;
+    for (const q of QUADS) this.track(of.get('toggle' + q)!, new THREE.Mesh(this.toggleGeo(quadAlliance(q)), std('#fff', { vertexColors: true, roughness: 0.45 })));
+    LOADERS.forEach((l, i) => { const x = new THREE.Mesh(g.loader, std(l.alliance === 'red' ? '#e4a3aa' : '#9fcdE6'.toLowerCase(), { transparent: true, opacity: 0.45, roughness: 0.15, side: THREE.DoubleSide, depthWrite: false })); x.renderOrder = 3; this.track(of.get('sleeve' + i)!, x); });
+    this.base = null; robots.forEach((r, i) => { const v = robotVisual(r.config, r.alliance, i), id = (n: string) => of.get(`r${i}_${n}`)!; for (const [n, g] of v.bodies) this.track(id(n), g); for (const h of v.ghosts) { this.ghosts.push({ b: id(h.like), root: id('base'), shift: h.shift, hang: h.hang, g: h.g }); this.live.add(h.g); } this.live.add(v.field); this.spin.push(v); if (i === me) this.base = v.bodies.get('base')!; });
+  }
+  private track(b: number, o: THREE.Object3D) { this.follow.push([b, o]); this.live.add(o); }
+  /** Colours each long face as on manual page 142: yellow up and in, alliance colour out, the other colour down and in. */
+  private toggleGeo(a: 'red' | 'blue') {
+    const g = this.geo.toggle.clone(), n = g.attributes.normal, p = g.attributes.position, col = new Float32Array(n.count * 3), c = new THREE.Color(), own = a === 'red' ? 'R' : 'B', other = a === 'red' ? 'B' : 'R';
+    for (let i = 0; i < n.count; i += 3) {
+      let x = 0, z = 0, y = 0; for (let k = 0; k < 3; k++) { x += p.getX(i + k) / 3; y += p.getY(i + k) / 3; z += p.getZ(i + k) / 3; }
+      const t = [[Math.cos(1), Math.sin(1), 0], [-1, 0, 1], [Math.cos(1.08), -Math.sin(1.08), 2]].reduce((b, f) => { const d = f[0] * x + f[1] * z; return d > b[0] ? [d, f[2]] : b; }, [-1, 0]);
+      c.set(Math.abs(y) > 0.329 ? '#1d2022' : PIN_COLORS[(['Y', own, other] as const)[t[1]]]); for (let k = 0; k < 3; k++) c.toArray(col, (i + k) * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+  }
+  private m = new THREE.Matrix4(); private flip = new THREE.Matrix4().makeRotationY(Math.PI); private q = new THREE.Quaternion(); private v = new V(); private one = new V(1, 1, 1); private m2 = new THREE.Matrix4();
+  // ---------- smooth motion ----------
+  private mix = new Float32Array(0);
+  private play = new Playback<Stamp & { buf: Float32Array; beams: Beams }>();
+  /** Adds a live frame. */
+  push(f: Stamp, buf: Float32Array, beams: Beams) { if (this.play.queue.at(-1)?.buf.length !== buf.length) this.play.clear(); this.play.push({ ...f, buf, beams }); }
+  private advance(dt: number, now: number) { const p = this.play.advance(dt, performance.timeOrigin + now); if (!p) return; this.following = true; this.stepped = dt; this.show(p.a.buf, p.b.buf, p.k); this.following = false; this.showBeams(p.k > 0.5 ? p.b.beams : p.a.beams); }
+  /** Changes a live picture before it is drawn. Online it puts your own robot ahead of the delay. */ bend: ((b: Float32Array, time: number, dt: number) => Float32Array) | null = null; private following = false; private stepped = 0;
+  /** Numbers in one frame of the current match, 0 before there is one. */
+  get frameSize() { return this.shown?.length ?? 0; }
+  /** Stops following the live match, for example during a replay. */
+  forget() { this.play.clear(); }
+  /** Draws the moment `k` of the way from frame `a` to frame `b`. */
+  show(a: Float32Array, b: Float32Array, k: number) {
+    if (k >= 1 || a === b || a.length !== b.length) return this.apply(b); if (k <= 0) return this.apply(a); if (this.mix.length !== a.length) this.mix = new Float32Array(a.length); const o = this.mix, n = (this.ready?.nbody ?? 0) * 7;
+    for (let i = 0; i < o.length; i++) o[i] = a[i] + (b[i] - a[i]) * k;
+    for (let i = 3; i < n; i += 7) { const s = a[i] * b[i] + a[i + 1] * b[i + 1] + a[i + 2] * b[i + 2] + a[i + 3] * b[i + 3] < 0 ? -1 : 1; let m = 0; for (let j = i; j < i + 4; j++) { o[j] = a[j] * (1 - k) + b[j] * k * s; m += o[j] * o[j]; } m = Math.sqrt(m) || 1; for (let j = i; j < i + 4; j++) o[j] /= m; }
+    for (let i = 2; i < n; i += 7) if (a[i] < GONE || b[i] < GONE) for (let j = i - 2; j < i + 5; j++) o[j] = a[j]; // a load that comes in does not fly there
+    this.apply(o);
+  }
+  private shown: Float32Array | null = null;
+  /** Pins and cups as drawn now, in metres. */
+  pieces(frame?: Float32Array) { const m = this.ready, b = frame ?? this.shown; if (!m || !b) return []; const at = (i: number, name: string) => ({ x: b[i * 7], y: b[i * 7 + 1], z: b[i * 7 + 2], name }); return [...m.cups.map(i => at(i, 'cup')), ...m.pins.map(p => at(p.body, p.top === 'Y' && p.bottom === 'Y' ? 'yellow pin' : p.top === 'R' || p.bottom === 'R' ? 'red pin' : 'blue pin'))].filter(p => p.z > GONE); }
+  private apply(b: Float32Array) {
+    const m = this.ready; if (!m || !this.pinMesh || b.length < m.nbody * 7) return; if (this.bend && this.following) b = this.bend(b, this.play.time, this.stepped); this.shown = b;
+    const mat = (i: number) => b[i * 7 + 2] < GONE ? this.m.makeScale(0, 0, 0) : this.m.compose(this.v.set(b[i * 7], b[i * 7 + 1], b[i * 7 + 2]), this.q.set(b[i * 7 + 4], b[i * 7 + 5], b[i * 7 + 6], b[i * 7 + 3]), this.one);
+    m.pins.forEach((p, i) => { this.pinMesh!.setMatrixAt(i * 2, mat(p.body)); this.pinMesh!.setMatrixAt(i * 2 + 1, this.m2.multiplyMatrices(this.m, this.flip)); });
+    m.cups.forEach((c, i) => { this.cupDark!.setMatrixAt(i, mat(c)); this.cupClear!.setMatrixAt(i, this.m2.multiplyMatrices(this.m, this.flip)); });
+    for (const x of [this.pinMesh, this.cupDark!, this.cupClear!]) x.instanceMatrix.needsUpdate = true;
+    for (const [i, o] of this.follow) { o.position.set(b[i * 7], b[i * 7 + 1], b[i * 7 + 2]); o.quaternion.set(b[i * 7 + 4], b[i * 7 + 5], b[i * 7 + 6], b[i * 7 + 3]); }
+    for (const h of this.ghosts) { const r = h.root * 7, i = h.b * 7; this.q.set(b[r + 4], b[r + 5], b[r + 6], b[r + 3]); h.g.position.copy(h.shift).applyQuaternion(this.q); h.g.position.x += b[i]; h.g.position.y += b[i + 1]; h.g.position.z += b[i + 2]; if (h.hang) h.g.quaternion.copy(this.q); this.q.set(b[i + 4], b[i + 5], b[i + 6], b[i + 3]); if (h.hang) h.g.position.add(this.v.copy(h.hang).applyQuaternion(this.q)); else h.g.quaternion.copy(this.q); }
+    let k = m.nbody * 7; for (const w of this.spin) { for (const m of w.mates) m.o.rotation.y = b[k + m.by] * m.k; for (const o of w.spin) o.rotation.y = b[k++]; }
+  }
+  /** Lines from each aimed sensor to what it sees. */
+  showBeams(l: Beams) { this.beams.visible = l.length > 0; if (!l.length) return; this.beams.frustumCulled = false; this.beams.geometry.dispose(); this.beams.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(l.flatMap(([a, b]) => [...a, ...b]), 3)); }
+  /** Pauses drawing while another view covers this one. */
+  hidden = false;
+  setView(v: View) {
+    if (v !== this.view) this.cam.fresh = true; this.view = v; this.orbit.enabled = v === 'free'; const a = this.alliance === 'red' ? -1 : 1;
+    if (v === 'driver') { this.eye.set(a * 3.35, 0, 1.75); this.aim.set(a * 0.75, 0, 0); this.persp.fov = 56; }
+    if (v === 'chase') this.persp.fov = 52; if (v === 'onboard') this.persp.fov = 78;
+    if (v === 'free') { this.persp.fov = 45; this.persp.position.set(-2.3, -3.1, 2.1); this.orbit.target.set(0, 0, 0.05); this.orbit.update(); }
+    this.persp.updateProjectionMatrix();
+  }
+
+  /** Compass heading the free camera looks along. */
+  get heading() { this.persp.getWorldDirection(this.f); return ((Math.atan2(this.f.x, this.f.y) * 180) / Math.PI + 360) % 360; }
+  private hall = std('#c4cacc', { roughness: 0.95 });
+  /** The room around the field. The field itself is lit the same in both. */
+  theme(dark: boolean) { const c = dark ? '#15191c' : '#d3d8da'; (this.scene.background as THREE.Color).set(c); this.fog.color.set(c); this.hall.color.set(dark ? '#1b2023' : '#c4cacc'); this.scene.environmentIntensity = dark ? 0.5 : 0.62; }
+  resize() { const h = this.dom.parentElement!; const w = h.clientWidth, y = h.clientHeight; if (!w || !y) return; this.r.setSize(w, y); this.persp.aspect = w / y; this.persp.updateProjectionMatrix(); const s = Math.max(1, y / w) * PLAN_HALF, k = w / y; this.ortho.left = -s * k; this.ortho.right = s * k; this.ortho.top = s; this.ortho.bottom = -s; this.ortho.updateProjectionMatrix(); }
+  /** Pixels per metre in the plan view. */
+  get planScale() { return this.dom.clientHeight / (this.ortho.top * 2); }
+  /** The camera follows this point and heading, which trail the robot like a weight on a damped spring. */
+  private cam = { fresh: true, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0 };
+  private chase(b: THREE.Object3D, dt: number, pos: number, turn: number) {
+    const c = this.cam; this.f.set(1, 0, 0).applyQuaternion(b.quaternion); if (Math.hypot(this.f.x, this.f.y) < 0.2) this.f.set(Math.cos(c.a), Math.sin(c.a), 0); const a = Math.atan2(this.f.y, this.f.x), to = c.a + Math.atan2(Math.sin(a - c.a), Math.cos(a - c.a));
+    if (c.fresh || Math.hypot(b.position.x - c.x, b.position.y - c.y) > 0.6) Object.assign(c, { fresh: false, x: b.position.x, y: b.position.y, a, vx: 0, vy: 0, va: 0 });
+    else { [c.x, c.vx] = ease(c.x, c.vx, b.position.x, pos, dt); [c.y, c.vy] = ease(c.y, c.vy, b.position.y, pos, dt); [c.a, c.va] = ease(c.a, c.va, to, turn, dt); }
+    this.f.set(Math.cos(c.a), Math.sin(c.a), 0); this.want.set(c.x, c.y, 0); return this.want;
+  }
+  private f = new V(); private want = new V(); private look = new V();
+  render(dt: number, now = performance.now()) {
+    this.advance(dt, now); if (this.hidden) return;
+    const k = 1 - Math.exp(-dt * 6), b = this.base;
+    if (this.view === 'driver') { this.persp.position.copy(this.eye); this.want.copy(this.aim); if (b) this.want.lerp(b.position, 0.15); this.look.lerp(this.want, k); this.persp.lookAt(this.look); }
+    else if ((this.view === 'chase' || this.view === 'onboard') && b) {
+      const on = this.view === 'onboard', p = this.chase(b, dt, on ? 0.025 : 0.1, on ? 0.035 : 0.2); this.persp.position.copy(p).addScaledVector(this.f, on ? -0.2 : -1.05); const out = Math.max(0, Math.abs(this.persp.position.x) - HALF, Math.abs(this.persp.position.y) - HALF), up = Math.min(1, out / 0.6); this.persp.position.setZ(on ? 0.52 : 0.85 + 0.45 * up * up * (3 - 2 * up)); this.look.copy(p).addScaledVector(this.f, on ? 0.75 : 0.35).setZ(on ? 0.05 : 0.12); this.persp.lookAt(this.look);
+    } else this.orbit.update();
+    const plan = this.view === 'plan'; this.scene.fog = plan ? null : this.fog; this.r.render(this.scene, plan ? this.ortho : this.persp);
+  }
+  private fog = new THREE.Fog('#d3d8da', 9, 24);
+}

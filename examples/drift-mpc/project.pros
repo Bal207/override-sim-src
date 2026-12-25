@@ -1,0 +1,9 @@
+{
+    "py/object": "pros.conductor.project.Project",
+    "py/state": {
+        "project_name": "drift-mpc",
+        "target": "v5",
+        "templates": {},
+        "upload_options": { "slot": 1 }
+    }
+}
