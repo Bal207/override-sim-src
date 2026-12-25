@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import load, { type MainModule } from '@mujoco/mujoco';
 import { Session } from '../src/core/session.ts';
-import { DEFAULT_ROBOT, LIFT_NAMES, DRIVE_NAMES, driveGroups, holonomic, liftCartridge, liftPreset, power, problems, speedAlong, upgradeRobot, type DrivePreset, type LiftType, type RobotConfig } from '../src/core/robot.ts';
+import { DEFAULT_ROBOT, LIFT_NAMES, DRIVE_NAMES, driveGroups, freeAdi, holonomic, liftCartridge, liftPreset, newSensor, power, problems, speedAlong, upgradeRobot, type DrivePreset, type LiftType, type RobotConfig } from '../src/core/robot.ts';
 import { driveRobot, exportCode, setLift, type Routine } from '../src/core/routine.ts';
 import { IN } from '../src/core/field.ts';
 import { robotTree } from '../src/core/parts.ts';
@@ -55,6 +55,14 @@ describe('lifts', () => {
 describe('settings', () => {
   it('explains what breaks the rules', () => {
     const c = withDrive('tank6'); c.drive.groups[0].motors[2] = { port: 9, cartridge: 600 }; const t = problems(c).join(' '); expect(t).toContain('R11'); expect(t).toContain('Port 9 is used by both');
+  });
+  it('hands out 3-wire ports nothing else uses, and none when all are taken', () => {
+    const use = (c: RobotConfig, ...adi: string[]) => { for (const a of adi) c.sensors.push(newSensor('gyro', 0, a, '')); };
+    const c = structuredClone(DEFAULT_ROBOT); expect(freeAdi(c)).toBe('H'); // only the claw piston on A is used
+    use(c, 'B', 'C', 'D', 'E', 'F', 'G'); expect(freeAdi(c)).toBe('H'); use(c, 'H');
+    expect(freeAdi(c)).toBeNull(); expect(freeAdi(c, true)).toBeNull(); // all eight taken
+    const d = structuredClone(DEFAULT_ROBOT); use(d, 'A', 'B', 'C', 'D', 'E', 'F', 'H');
+    expect(freeAdi(d)).toBe('G'); expect(freeAdi(d, true)).toBeNull(); // G is free, but H is not, so no pair is
   });
   it('upgrades a robot saved by the first version', () => {
     const old = { name: 'X-drive + cascade lift', massKg: 7, comHeightIn: 5, drive: { type: 'tank', wheelbaseIn: 10, trackIn: 11, wheelDiaIn: 3.25, cartridge: 600, ratio: 0.6, mu: 0.8, rollingResistance: 0.03, efficiency: 0.9, ports: { fl: [-3], fr: [2], bl: [-4], br: [1] } }, lift: { ports: [18, 19], cartridge: 600, ratio: 0.14, spoolIn: 1.5, travelIn: 20, stageKg: 0.5 }, wrist: { port: 8, ratio: 0.5 }, roller: { port: 9, mu: 1.1 }, claw: { adi: 'B', forceN: 20, mu: 1 }, imuPort: 12, sensors: { distance: [{ port: 14, x: 6, y: 0, z: 5, angle: 0 }] }, noise: { imuDegPerMin: 1, imuScale: 0, motorSpread: 0 } };

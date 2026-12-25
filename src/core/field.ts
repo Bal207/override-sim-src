@@ -59,8 +59,10 @@ function pinsFromCad(): PinDef[] {
 /** The CAD shows lying pins overlapping their cup's rim by about 3 mm. Start them just touching instead. */
 function clearOfCups(d: PinDef): PinDef {
   if (!inField(d.p) || d.p[2] > 0.05) return d;
-  const c = (layout.cups as CupDef[]).reduce((a, b) => (Math.hypot(a.p[0] - d.p[0], a.p[1] - d.p[1]) < Math.hypot(b.p[0] - d.p[0], b.p[1] - d.p[1]) ? a : b));
-  const dx = d.p[0] - c.p[0], dy = d.p[1] - c.p[1], k = 0.004 / (Math.hypot(dx, dy) || 1);
+  const cups = layout.cups as CupDef[]; if (!cups.length) return d; // nothing to clear from
+  const c = cups.reduce((a, b) => (Math.hypot(a.p[0] - d.p[0], a.p[1] - d.p[1]) < Math.hypot(b.p[0] - d.p[0], b.p[1] - d.p[1]) ? a : b));
+  const dx = d.p[0] - c.p[0], dy = d.p[1] - c.p[1], d0 = Math.hypot(dx, dy); if (d0 < 1e-9) return d; // right over a cup centre: nowhere to push to
+  const k = 0.004 / d0;
   return { ...d, p: [d.p[0] + dx * k, d.p[1] + dy * k, d.p[2] + 0.001] };
 }
 /** Every pin and cup of the full set. Off-field entries are match loads and preloads waiting beside the field. */

@@ -237,7 +237,8 @@ export function problems(c: RobotConfig): string[] {
   return out.concat(mechProblems(c));
 }
 export const freePort = (c: RobotConfig) => { const t = new Set([...motorsOf(c).map(r => Math.abs(r.def.port)), ...c.sensors.map(s => s.port)]); for (let p = 1; p <= 21; p++) if (!t.has(p)) return p; return 21; };
-export const freeAdi = (c: RobotConfig, pair = false) => { const t = new Set([...pistonsOf(c).map(p => p[0]), ...c.sensors.flatMap(s => (s.port && SENSORS[s.kind].wire !== 'smart' ? [] : [s.adi, s.adi2]))]); for (const a of pair ? 'ACEG' : 'HGFEDCBA') if (!t.has(a) && (!pair || !t.has(String.fromCharCode(a.charCodeAt(0) + 1)))) return a; return 'G'; };
+/** A free 3-wire port, or null when every one (or every pair) is taken. Never hands out a port that is already used. */
+export const freeAdi = (c: RobotConfig, pair = false): string | null => { const t = new Set([...pistonsOf(c).map(p => p[0]), ...c.sensors.flatMap(s => (s.port && SENSORS[s.kind].wire !== 'smart' ? [] : [s.adi, s.adi2]))]); for (const a of pair ? 'ACEG' : 'HGFEDCBA') if (!t.has(a) && (!pair || !t.has(String.fromCharCode(a.charCodeAt(0) + 1)))) return a; return null; };
 
 /** Turns settings saved by the first version into the current format. Returns null when there is nothing usable. */
 export function upgradeRobot(o: any): RobotConfig | null { // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -100,7 +100,7 @@ export function sayCond(q: Cond, c?: RobotConfig): string {
 export function condProblem(q: Cond, c: RobotConfig, busy: boolean, lift: number): string | null {
   if (isMany(q)) return q.of.length ? q.of.map(k => condProblem(k, c, busy, lift)).find(t => t) ?? null : 'it has no condition';
   if (needsDrive(q) && !busy) return 'no drive is running. Turn on "Start the next steps while driving" in the drive before it';
-  if (q.c === 'lift') { if (c.lift.type === 'none' || !c.lift.motors.length) return 'this robot has no powered lift'; if (q.cmp === 'gt' && q.inches >= lift - 0.05) return `the lift only reaches ${lift.toFixed(1)} in`; }
+  if (q.c === 'lift') { if (c.lift.type === 'none' || !c.lift.motors.length) return 'this robot has no powered lift'; if (q.cmp === 'gt' && q.inches >= lift - 0.05) return `the lift only reaches ${lift.toFixed(1)} in`; if (q.cmp === 'lt' && q.inches <= 0) return 'the lift never goes below 0 in'; }
   if (q.c === 'sensor') {
     const s = sensorAt(c, q.at); if (!s) { const other = c.sensors.filter(k => k.kind === q.at.kind); return `the ${lower(SENSORS[q.at.kind].name)} it reads (${lower(sensorLabel({ ...q.at, adi2: '' } as unknown as Sensor))}) is no longer on this robot${other.length ? `. Choose the one on ${lower(sensorLabel(other[0]))} instead` : ''}`; }
     const r = readsOf(s).find(k => k.id === q.read); if (!r) return `the ${lower(SENSORS[s.kind].name)} no longer measures that`; if (!r.yes === (q.cmp === 'yes' || q.cmp === 'no')) return 'the comparison does not fit what the sensor measures';

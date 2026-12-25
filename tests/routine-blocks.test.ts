@@ -75,7 +75,14 @@ describe('copies, checks and saving', () => {
   it('gives a match the steps of a group that only runs where it is called', () => { const l = active([{ t: 'group', name: 'a', n: 2, off: true, fold: true }, w(1), { ...w(2), off: true }, { t: 'call', name: 'a' }, { t: 'repeat', times: 2, n: 1, off: true }, w(3)]); expect(names(l)).toBe('group1 1 3'); });
   it('says what is wrong, and has words for everything', () => {
     const c = X(), t = (l: Step[]) => checkRoutine(rt(l), c).map(q => q.text).join(); expect(t([{ t: 'else', n: 1 }, w(1)])).toMatch(/right after/); expect(t([{ t: 'repeat', times: 2, n: 0 }])).toMatch(/no steps in it/); expect(t([{ t: 'call', name: 'x' }])).toMatch(/no group called x/); expect(t([{ t: 'group', name: 'x', n: 1 }, { t: 'call', name: 'x' }])).toMatch(/cannot run itself/); expect(t([{ t: 'turn', heading: 0, swing: 'left' }])).toMatch(/one side still/); expect(t([{ t: 'move', x: -30, y: -20, marks: [{ at: 40, do: { t: 'lift', height: 39 } }] }])).toMatch(/at 40% of the way: the lift only reaches/);
+    expect(t([{ t: 'until', on: { c: 'lift', cmp: 'lt', inches: 0 }, timeout: 1 }])).toMatch(/never goes below/); expect(t([{ t: 'until', on: { c: 'lift', cmp: 'lt', inches: 2 }, timeout: 1 }])).toBe(''); // the lift never goes below 0 in, so "below 0" can never hold
     expect(t(ALL().map(s => (s.t === 'turn' ? w(1) : s)))).toBe(''); for (const s of ALL()) expect(say(s, c)).not.toMatch(/undefined|NaN/); const g = targets(rt(ALL()), c); expect(g.path.every(p => [p.x, p.y, p.t].every(Number.isFinite))).toBe(true);
+  });
+  it('refuses a drive condition in a repeat when no drive is running', () => {
+    const c = X(), t = (l: Step[]) => checkRoutine(rt(l), c).map(q => q.text).join();
+    expect(t([{ t: 'repeat', times: 2, on: { c: 'arrived' }, n: 1 }, w(1)])).toMatch(/no drive is running/); // the condition holds at once with no drive, so the repeat would never do anything
+    expect(t([{ t: 'repeat', times: 2, on: { c: 'driven', inches: 6 }, n: 1 }, w(1)])).toMatch(/no drive is running/);
+    expect(t([{ t: 'move', x: -30, y: -20, wait: false }, { t: 'repeat', times: 2, on: { c: 'arrived' }, n: 1 }, w(1)])).toBe(''); // the drive before it is still running
   });
 });
 describe('editing', () => {
