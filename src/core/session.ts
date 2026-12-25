@@ -37,10 +37,10 @@ export class DriverControl {
     if (up) this.lift = Math.max(0, Math.min(this.r.kin.topIn, this.lift + up * 0.26)); // 26 in/s
     setLift(this.r, this.lift);
     for (const m of this.mechs) m.tick(p.buttons, press);
-    if (this.claw) { this.shut = Math.max(0, this.shut - 0.01); if (press & BTN.L1 && !this.shut) { this.r.setClaw(this.closed = !this.closed); if (!this.closed) this.dropped = new Set(this.between(0.075, 0.09, 9)); } else if (!this.closed && this.ready()) { this.r.setClaw(this.closed = true); this.shut = 0.3; }
+    if (this.claw) { this.shut = Math.max(0, this.shut - 0.01); if (press & BTN.L1 && !this.shut) { this.r.setClaw(this.closed = !this.closed); if (!this.closed) this.dropped = new Set(this.between(0.075, 0.09, 9)); } else if (!this.closed && this.ready()) { this.r.setClaw(this.closed = true); this.shut = 0.3; } }
     if (press & BTN.L2) this.wrist = this.wrist > 90 ? 0 : 180;
     if (press & BTN.X) this.wrist = Math.abs(this.wrist - 90) < 1 ? 0 : 90;
-    setWrist(this.r, this.wrist); }
+    setWrist(this.r, this.wrist);
     const roll = p.buttons & BTN.RIGHT ? 1 : p.buttons & BTN.LEFT ? -1 : 0; if (c.roller.on) this.roll(roll, !!(press & (BTN.LEFT | BTN.RIGHT)));
   }
   /** Speed asked of the drive while the lift is up, robot frame, in/s. */ private eased: { f: number; r: number } | null = null;

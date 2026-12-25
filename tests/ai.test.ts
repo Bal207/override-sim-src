@@ -2,12 +2,14 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import load, { type MainModule } from '@mujoco/mujoco';
 import { Session as Match, type Entry } from '../src/core/session.ts';
 import { LEVELS, type Level } from '../src/core/ai.ts';
-import { DEFAULT_ROBOT, DRIFT_ROBOT, driveGroups, type RobotConfig } from '../src/core/robot.ts';
+import { COMPACT_ROBOT, DEFAULT_ROBOT, DRIFT_ROBOT, driveGroups, type RobotConfig } from '../src/core/robot.ts';
 import { PRESETS } from '../src/core/presets.ts';
 import { aiHand } from '../src/core/mechs.ts';
 import { handOf } from '../src/core/hand.ts';
 import { forAlliance, type Routine } from '../src/core/routine.ts';
 import { sample } from '../src/ui/store.ts';
+import { skillsScore, SKILLS_ROBOT } from '../src/ui/skills-score.ts';
+import { pairSouth, pairWest } from '../src/ui/high-score.ts';
 import { IN, QUADS, type Quadrant } from '../src/core/field.ts';
 let mj: MainModule; beforeAll(async () => { mj = await load(); });
 const open: Match[] = []; class Session extends Match { constructor(...a: ConstructorParameters<typeof Match>) { super(...a); open.push(this); } } afterEach(() => { for (const s of open.splice(0)) s.dispose(); }); // the physics engine has 2 GB for all of them
@@ -71,9 +73,11 @@ describe('computer players', () => {
     let near = 9; const s = auton([bot('extreme', side, make()), bot('extreme', side, make(), -6, -60)], q => { const [a, b] = q.sim.robots; near = Math.min(near, Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1])); });
     expect(s.match.score()[side]).toBeGreaterThanOrEqual(least); expect(near / IN).toBeGreaterThan(15); expect(serious(s)).toEqual([]);
   }, 90_000);
-  for (const side of ['red', 'blue'] as const) for (const r of sample.filter(q => q.steps.length)) it(`a partner fits its autonomous around "${r.name}" as ${side}`, () => {
-    const mine: Routine = side === 'red' ? r : forAlliance(r, 'blue'), me: Entry = { ...bot(null, side), ...(r.steps.some(q => q.t === 'path' && q.mode === 'swing') ? { config: DRIFT_ROBOT } : {}), driver: 'human', routine: mine, x: mine.start.x * IN, y: mine.start.y * IN, heading: mine.start.heading }; let near = 9;
-    const s = auton([me, bot('extreme', side, undefined, -6, -60)], q => { const [a, b] = q.sim.robots; near = Math.min(near, Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1])); }); expect(near / IN).toBeGreaterThan(17); expect(s.match.score()[side]).toBeGreaterThanOrEqual(40); expect(s.match.violations).toEqual([]);
+  for (const r of sample.filter(q => q.steps.length)) for (const side of (r.name === skillsScore.name ? ['red'] as const : ['red', 'blue'] as const)) it(`a partner fits its autonomous around "${r.name}" as ${side}`, () => {
+    const mine: Routine = side === 'red' ? r : forAlliance(r, 'blue'), config = r.name === skillsScore.name ? SKILLS_ROBOT : r.name === pairWest.name || r.name === pairSouth.name ? COMPACT_ROBOT : r.steps.some(q => q.t === 'path' && q.mode === 'swing') ? DRIFT_ROBOT : DEFAULT_ROBOT, me: Entry = { ...bot(null, side, structuredClone(config)), driver: 'human', routine: mine, x: mine.start.x * IN, y: mine.start.y * IN, heading: mine.start.heading };
+    // A partner does not start on top of the routine's robot. Use the other corner when it would.
+    const sign = side === 'red' ? 1 : -1, starts = [[-6, -60], [-60, -6], [-60, -60]], [px, py] = starts.find(([x, y]) => Math.hypot(x * sign - mine.start.x, y * sign - mine.start.y) > 12) ?? starts[0]; let near = 9;
+    const s = auton([me, bot('extreme', side, undefined, px, py)], q => { const [a, b] = q.sim.robots; near = Math.min(near, Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1])); }); expect(near / IN).toBeGreaterThan(17); expect(s.match.score()[side]).toBeGreaterThanOrEqual(40); expect(s.match.violations).toEqual([]);
   }, 90_000);
   it('an intake over a load lifts the cup and its pin together', () => {
     const got = new Set<string>(); auton([bot('extreme', 'red', preset('top')), bot('extreme', 'red', preset('top'), -6, -60)], q => { for (const b of q.brains) if (b) { const h = b.board.held(b.r); if (h.cup !== null && h.pin !== null) got.add('cup' + h.cup); } }); expect([...got].sort()).toEqual(['cup38', 'cup39']);
