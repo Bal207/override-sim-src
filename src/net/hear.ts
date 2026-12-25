@@ -13,7 +13,7 @@ const level = (v: unknown): Level | null => (v === null || v === undefined ? nul
 function lobby(m: Raw): LobbyView {
   const w = obj(m.waiting, 'Lobby'), r = m.room === null ? null : obj(m.room, 'Room');
   const room: RoomView | null = r && { code: plain(r.code, 5).replace(/[^A-Z]/g, ''), private: r.private === true, size: size(r.size), fill: level(r.fill), auton: r.auton === true, phase: one(r.phase, ['wait', 'play', 'over'] as const, 'Room'), busy: r.busy === true, left: maybe(r.left, 1000, 'Room'),
-    seats: list(r.seats, 4, 'Seats').map(x => { const s = obj(x, 'Seat'); return { side: side(s.side), name: s.name === null ? null : plain(s.name, 20) || 'Player', ai: level(s.ai), ready: s.ready === true, online: s.online === true, you: s.you === true, robot: plain(s.robot, 40) }; }) };
+    seats: list(r.seats, 4, 'Seats').map(x => { const s = obj(x, 'Seat'); return { side: side(s.side), name: s.name === null ? null : plain(s.name, 20) || 'Player', ai: level(s.ai), bot: level(s.bot), host: s.host === true, ready: s.ready === true, online: s.online === true, you: s.you === true, robot: plain(s.robot, 40) }; }) };
   if (room && (room.seats.length !== room.size * 2 || room.seats.filter(s => s.you).length !== 1)) no('Seats'); return { name: plain(m.name, 20) || 'Player', online: int(m.online, 0, 1000, 'Lobby'), waiting: { 1: int(w[1], 0, 1000, 'Lobby'), 2: int(w[2], 0, 1000, 'Lobby') }, queue: null, room, links: [] };
 }
 function setup(v: unknown): Setup {

@@ -104,6 +104,7 @@ export function parse(text: string): ToServer {
     case 'size': return { t: 'size', size: size(m.size) };
     case 'fill': return { t: 'fill', fill: level(m.fill) };
     case 'auton': return { t: 'auton', on: m.on === true };
+    case 'bot': return { t: 'bot', seat: whole(m.seat, 0, 3, 'Seat'), level: level(m.level) };
     case 'ready': return { t: 'ready', on: m.on === true, robot: cleanRobot(m.robot), plan: plan(m.plan) };
     case 'leave': return { t: 'leave' };
     case 'pad': { const p = obj(m.pad, 'Controls'), a = list(p.axes, 4, 'Sticks'); if (a.length !== 4) throw new Refused('Sticks: four numbers'); const ax = a.map(x => Math.round(num(x, -128, 128, 'Stick'))) as [number, number, number, number]; return { t: 'pad', pad: { axes: ax, buttons: whole(p.buttons, 0, 4095, 'Buttons'), face: p.face === 'robot' ? 'robot' : typeof p.face === 'number' ? Math.round(num(p.face, -360, 720, 'Camera')) : null }, ...(m.n === undefined ? {} : { n: whole(m.n, 0, 1e9, 'Number'), hits: list(m.hits, 12, 'Presses').map(x => whole(x, 0, 1e9, 'Presses')) }) }; }

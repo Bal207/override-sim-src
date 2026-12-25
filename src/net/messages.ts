@@ -32,11 +32,12 @@ export type ToServer =
   | { t: 'create'; size: Size; fill: Level | null; auton?: boolean; robot: RobotConfig }
   | { t: 'join'; code: string; robot: RobotConfig }
   | { t: 'side'; side: Alliance } | { t: 'fill'; fill: Level | null } | { t: 'size'; size: Size } | { t: 'auton'; on: boolean }
+  | { t: 'bot'; seat: number; /** the computer for that seat, or null to take it away. Only the host of a room may do this */ level: Level | null }
   | { t: 'ready'; on: boolean; robot: RobotConfig; plan?: Plan }
   | { t: 'leave' }
   | { t: 'pad'; pad: Pad; /** over a line that loses and swaps messages: which one this is, and how often each button was pressed so far */ n?: number; hits?: number[] } | { t: 'load'; loader: number; item: LoadItem; color: 'any' | 'R' | 'B' | 'Y'; flip: boolean; grayUp: boolean } | { t: 'sleeve'; loader: number; up: boolean }
   | { t: 'ping'; at: number } | { t: 'got'; /** frames that arrived on this connection so far. Tells the server how far behind the line is */ n: number };
-export interface SeatView { side: Alliance; name: string | null; /** the computer plays it now */ ai: Level | null; ready: boolean; online: boolean; you: boolean; robot: string }
+export interface SeatView { side: Alliance; name: string | null; /** the computer plays it now */ ai: Level | null; /** a computer the host put on this seat */ bot: Level | null; /** the player here made the room and sets the match */ host: boolean; ready: boolean; online: boolean; you: boolean; robot: string }
 export interface RoomView { code: string; private: boolean; size: Size; fill: Level | null; /** begins with autonomous */ auton: boolean; phase: 'wait' | 'play' | 'over'; seats: SeatView[]; /** seconds left to press Ready */ left: number | null; /** every field is taken, so it starts later */ busy: boolean }
 export interface LobbyView {
   name: string; online: number; waiting: Record<Size, number>;

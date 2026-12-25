@@ -95,7 +95,7 @@ Once the page is on the web, nobody needs this project, Terminal or a download, 
 2. Send the link. Friends open it in a browser and are in your room. They need a keyboard or a gamepad.
 3. Everybody presses **Ready**.
 
-In the room you can switch between 1 v 1 and 2 v 2, let the computer fill empty places and turn autonomous on or off. A friend who cannot open the link can type the five letters of the room instead. **Find somebody** opens your room to anyone who is looking for a match at that moment.
+The host of a room — whoever opened it — is the only one who sets the match: switch between 1 v 1 and 2 v 2, put a computer on any empty seat, let the computer fill the places nobody takes, and turn autonomous on or off. Everybody else plays. If the host leaves, the room passes to somebody still in it. A friend who cannot open the link can type the five letters of the room instead. **Find somebody** opens your room to anyone who is looking for a match at that moment.
 
 The match runs in the browser of whoever opened the room, so **keep that page open**. It may be in the background. If you reload it, the room opens again and friends come back by themselves, but the match that was on is lost. If you close it, the room is gone. Friends can reload or lose their connection: the computer drives for them until they are back.
 

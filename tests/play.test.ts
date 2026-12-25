@@ -52,6 +52,52 @@ describe('rooms', () => {
   it('stops people who guess codes', () => { const { l, say, notes } = hall(), a = l.add('A'), b = l.add('B'); say(a, { t: 'create', size: 1, fill: null, robot }); const code = l.view(a).room!.code; for (let i = 0; i < 9; i++) say(b, { t: 'join', code: 'ZZZZZ', robot }); say(b, { t: 'join', code, robot }); expect(b.room).toBeNull(); expect(notes(b).at(-1)).toMatch(/Wait a minute/); });
   it('does not let a queue match be joined or changed by code', () => { const { l, go, queue, say } = hall(), [a, b, c] = ['A', 'B', 'C'].map(n => l.add(n)); queue(a); queue(b); go(0.2); say(c, { t: 'join', code: a.room!.code, robot }); expect(c.room).toBeNull(); expect(l.view(a).room!.code).toBe(''); say(a, { t: 'fill', fill: 'easy' }); expect(a.room!.fill).toBeNull(); });
 });
+describe('host and computers', () => {
+  const pair = (size: 1 | 2 = 2) => { const x = hall(), a = x.l.add('A'), b = x.l.add('B'); x.say(a, { t: 'create', size, fill: null, robot }); const code = x.l.view(a).room!.code; x.say(b, { t: 'join', code, robot }); return { ...x, a, b, code, free: x.l.view(a).room!.seats.map((s, i) => ({ s, i })).filter(q => !q.s.name).map(q => q.i) }; };
+  it('lets only the host set the match, and says who does', () => {
+    const { l, say, notes, a, b, free } = pair();
+    say(b, { t: 'size', size: 1 }); say(b, { t: 'fill', fill: 'easy' }); say(b, { t: 'auton', on: true }); say(b, { t: 'bot', seat: free[0], level: 'hard' });
+    expect(l.view(b).room!.size).toBe(2); expect(l.view(b).room!.fill).toBeNull(); expect(l.view(b).room!.auton).toBe(false); expect(l.view(b).room!.seats.every(s => s.bot === null)).toBe(true);
+    expect(notes(b)).toHaveLength(4); expect(notes(b)[0]).toMatch(/^Only A can set the match\.$/);
+    say(a, { t: 'size', size: 1 }); expect(l.view(a).room!.size).toBe(1);
+  });
+  it('puts computers on empty seats and starts the match with them', () => {
+    const { l, say, ready, opened, a, b, free } = pair();
+    expect(free).toHaveLength(2);
+    say(a, { t: 'bot', seat: free[0], level: 'hard' });
+    expect(l.view(a).room!.seats[free[0]]).toMatchObject({ bot: 'hard', ai: 'hard', ready: true });
+    ready(a); ready(b); expect(opened).toHaveLength(0); // one seat still waits for a person
+    say(a, { t: 'bot', seat: free[1], level: 'easy' });
+    expect(opened).toHaveLength(1); // every seat has a driver now
+    const r = opened[0].setup.robots;
+    expect(r.filter(q => q.ai === 'hard')).toHaveLength(1); expect(r.filter(q => q.ai === 'easy')).toHaveLength(1); expect(r.filter(q => q.driver === 'human')).toHaveLength(2);
+  });
+  it('takes a computer away again, and lets a person take its seat', () => {
+    const { l, say, a, free, code } = pair();
+    say(a, { t: 'bot', seat: free[0], level: 'hard' });
+    expect(l.view(a).room!.seats[free[0]]).toMatchObject({ bot: 'hard', ready: true });
+    const c = l.add('C'); say(c, { t: 'join', code, robot });
+    expect(l.view(a).room!.seats[free[0]]).toMatchObject({ name: 'C', bot: null });
+    say(a, { t: 'bot', seat: free[1], level: 'easy' });
+    say(a, { t: 'bot', seat: free[1], level: null });
+    expect(l.view(a).room!.seats[free[1]]).toMatchObject({ bot: null, ready: false });
+  });
+  it('hands the room on when the host goes', () => {
+    for (const how of ['leave', 'lost'] as const) {
+      const { l, go, say, notes, a, b } = pair();
+      if (how === 'leave') say(a, { t: 'leave' }); else { l.drop(a); go(WAIT.gone + 0.6); }
+      expect(b.room).not.toBeNull();
+      expect(l.view(b).room!.seats.some(s => s.you && s.host)).toBe(true);
+      expect(notes(b).join()).toMatch(/is the host now/);
+      say(b, { t: 'size', size: 1 }); expect(l.view(b).room!.size).toBe(1);
+    }
+  });
+  it('keeps computers out of queue matches', () => {
+    const { l, go, say, queue } = hall(), a = l.add('A'), b = l.add('B'); queue(a); queue(b); go(0.2);
+    say(a, { t: 'bot', seat: 0, level: 'hard' });
+    expect(l.view(a).room!.seats.every(s => s.bot === null)).toBe(true);
+  });
+});
 describe('match', () => {
   const playing = () => { const x = hall(), a = x.l.add('A'), b = x.l.add('B'); x.queue(a); x.queue(b); x.go(0.2); x.ready(a, b); x.start(); return { ...x, a, b, f: x.opened[0], ia: a.room!.seats.findIndex(s => s.player === a) }; };
   it('gives each person their own robot', () => { const { a, b, got, say, f, ia } = playing(), you = (p: Player) => (got.get(p)!.find(m => m.t === 'match') as { setup: Setup }).setup.you; expect([you(a), you(b)].sort()).toEqual([0, 1]); say(a, { t: 'sleeve', loader: 0, up: true }); expect(f.calls).toContain(`input ${ia} sleeve`); });
@@ -70,7 +116,7 @@ describe('autonomous', () => {
   it('happens in a queue match only when everybody in it wants it', () => {
     for (const [one, two] of [[true, true], [true, false], [false, false]]) { const { l, go, say, ready, opened } = hall(), a = l.add('A'), b = l.add('B'); say(a, { t: 'queue', size: 1, fill: null, auton: one, robot }); say(b, { t: 'queue', size: 1, fill: null, auton: two, robot }); go(0.2); expect(l.view(a).room!.auton).toBe(one && two); say(a, { t: 'auton', on: true }); expect(l.view(a).room!.auton).toBe(one && two); ready(a, b); expect(opened[0].setup.skipAuton).toBe(!(one && two)); expect(opened[0].setup.robots.map(r => r.autonAi)).toEqual(one && two ? ['medium', 'medium'] : [null, null]); }
   });
-  it('can be switched in a private room, and then everybody confirms again', () => { const { l, ps: [a, b], say, ready2, opened, notes } = room(1, 2); ready2(a); say(b, { t: 'auton', on: false }); expect(l.view(a).room).toMatchObject({ auton: false }); expect(l.view(a).room!.seats.some(s => s.ready)).toBe(false); expect(notes(a).at(-1)).toMatch(/turned autonomous off/); ready2(a, run()); ready2(b); expect(opened[0].setup).toMatchObject({ skipAuton: true }); expect(opened[0].setup.robots.every(r => !r.routine && !r.autonAi)).toBe(true); });
+  it('can be switched in a private room, and then everybody confirms again', () => { const { l, ps: [a, b], say, ready2, opened, notes } = room(1, 2); ready2(a); say(a, { t: 'auton', on: false }); expect(l.view(a).room).toMatchObject({ auton: false }); expect(l.view(a).room!.seats.some(s => s.ready)).toBe(false); expect(notes(b).at(-1)).toMatch(/turned autonomous off/); ready2(a, run()); ready2(b); expect(opened[0].setup).toMatchObject({ skipAuton: true }); expect(opened[0].setup.robots.every(r => !r.routine && !r.autonAi)).toBe(true); });
   it('runs each routine on its own side and shows it to nobody else', () => {
     const { ps: [a, b], ready2, opened, start, got, at } = room(1, 2); ready2(a, run(rt(-60, -20))); ready2(b, run(rt(-50, -40, 0))); const r = opened[0].setup.robots, red = at(a) === 0 ? r[0] : r[1], blue = red === r[0] ? r[1] : r[0]; expect(red.alliance).toBe('red'); expect(red.start).toEqual({ x: -60, y: -20, heading: 90 }); expect(blue.start).toEqual({ x: 50, y: 40, heading: 180 }); expect(blue.routine!.steps[0]).toMatchObject({ x: 40, y: 20, heading: 270 });
     start(); const seen = (p: Player) => (got.get(p)!.find(m => m.t === 'match') as { setup: Setup }).setup.robots.map(q => !!q.routine); expect(seen(a)[at(a)]).toBe(true); expect(seen(a)[at(b)]).toBe(false); expect(seen(b)[at(a)]).toBe(false);
@@ -91,10 +137,10 @@ describe('messages', () => {
   });
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const bad = (m: unknown) => expect(() => parse(typeof m === 'string' ? m : JSON.stringify(m)), JSON.stringify(m).slice(0, 80)).toThrow(Refused), withRobot = (f: (r: any) => void) => { const r = structuredClone(robot); f(r); return { t: 'queue', size: 1, fill: null, robot: r }; };
-  it('takes what the page sends', () => { expect(parse(JSON.stringify({ t: 'queue', size: 2, fill: 'hard', robot }))).toMatchObject({ size: 2, fill: 'hard' }); expect(parse('{"t":"pad","pad":{"axes":[0,127,-127,0],"buttons":3,"face":90}}')).toEqual({ t: 'pad', pad: { axes: [0, 127, -127, 0], buttons: 3, face: 90 } }); });
+  it('takes what the page sends', () => { expect(parse(JSON.stringify({ t: 'queue', size: 2, fill: 'hard', robot }))).toMatchObject({ size: 2, fill: 'hard' }); expect(parse('{"t":"pad","pad":{"axes":[0,127,-127,0],"buttons":3,"face":90}}')).toEqual({ t: 'pad', pad: { axes: [0, 127, -127, 0], buttons: 3, face: 90 } }); expect(parse(JSON.stringify({ t: 'bot', seat: 3, level: 'hard' }))).toEqual({ t: 'bot', seat: 3, level: 'hard' }); expect(parse(JSON.stringify({ t: 'bot', seat: 0, level: null }))).toEqual({ t: 'bot', seat: 0, level: null }); });
   it('takes the robot’s own front as the driving direction, and no other word', () => { const face = (f: unknown) => (parse(JSON.stringify({ t: 'pad', pad: { axes: [0, 127, 0, 0], buttons: 0, face: f } })) as { pad: { face: unknown } }).pad.face; expect(face('robot')).toBe('robot'); for (const f of ['field', '', {}, ['robot'], true, null]) expect(face(f)).toBeNull(); expect(() => face(1e4)).toThrow(); });
   it('refuses everything else', () => {
-    for (const m of ['', '[]', 'null', '{', '1', { t: 'new' }, { t: 'pause', on: true }, { t: 'speed', v: 4 }, { t: 'queue', size: 3, robot }, { t: 'queue', size: 1, fill: 'god', robot }, { t: 'queue', size: 1 }, { t: 'pad', pad: { axes: [1, 2, 3], buttons: 0 } }, { t: 'pad', pad: { axes: [1e9, 0, 0, 0], buttons: 0 } }, { t: 'pad', pad: { axes: ['1', 0, 0, 0], buttons: 0 } }, { t: 'load', loader: 99, item: 'pin', color: 'any' }, { t: 'load', loader: 0, item: 'bomb', color: 'any' }]) bad(m);
+    for (const m of ['', '[]', 'null', '{', '1', { t: 'new' }, { t: 'pause', on: true }, { t: 'speed', v: 4 }, { t: 'queue', size: 3, robot }, { t: 'queue', size: 1, fill: 'god', robot }, { t: 'queue', size: 1 }, { t: 'pad', pad: { axes: [1, 2, 3], buttons: 0 } }, { t: 'pad', pad: { axes: [1e9, 0, 0, 0], buttons: 0 } }, { t: 'pad', pad: { axes: ['1', 0, 0, 0], buttons: 0 } }, { t: 'load', loader: 99, item: 'pin', color: 'any' }, { t: 'load', loader: 0, item: 'bomb', color: 'any' }, { t: 'bot', seat: 4, level: 'hard' }, { t: 'bot', seat: -1, level: null }, { t: 'bot', seat: 1.5, level: 'hard' }, { t: 'bot', seat: 0, level: 'god' }, { t: 'bot', level: 'hard' }]) bad(m);
   });
   it('refuses robots that are not fair or would break the simulation', () => { for (const f of [(r: any) => { r.drive.mu = 9; }, (r: any) => { r.massKg = 0.001; }, (r: any) => { r.drive.efficiency = 5; }, (r: any) => { r.massKg = null; }, (r: any) => { r.drive.groups = Array(500).fill(r.drive.groups[0]); }, (r: any) => { delete r.drive; }, (r: any) => { r.drive.groups[0].motors = Array(8).fill(r.drive.groups[0].motors[0]); }, (r: any) => { r.v = 99; }]) bad(withRobot(f)); });
   it('keeps intakes and other mechanisms, inside their limits', () => {

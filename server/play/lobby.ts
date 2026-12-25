@@ -16,8 +16,8 @@ export interface Field { /** somebody else takes this robot over, or nobody */ s
 export interface FieldEvents { ready(m: Extract<FromServer, { t: 'match' }>['ready']): void; done(): void; failed(why: string): void }
 export interface Host { now(): number; send(p: Player, m: FromServer): void; open(setup: Setup, seats: (Player | null)[], on: FieldEvents): Field; /** matches that may run at the same time */ fields: number; links(p: Player): string[]; random(): number; /** the code of the next room, where it is agreed on outside */ code?(): string }
 export interface Player { id: number; name: string; online: boolean; /** when the connection was lost */ lost: number; robot: RobotConfig; /** what the robot does in autonomous */ plan: Plan; room: Room | null; wait: { size: Size; fill: Level | null; auton: boolean; since: number } | null; misses: number; missAt: number; shown: string }
-interface Seat { side: Alliance; player: Player | null; /** computer level while nobody drives */ ai: Level | null; ready: boolean }
-export interface Room { code: string; private: boolean; size: Size; fill: Level | null; auton: boolean; phase: 'wait' | 'play' | 'over'; seats: Seat[]; deadline: number | null; busy: boolean; field: Field | null; setup: Setup | null; scene: Extract<FromServer, { t: 'match' }>['ready'] | null; begins: number; empty: number | null }
+interface Seat { side: Alliance; player: Player | null; /** computer level while nobody drives */ ai: Level | null; /** a computer the host put on this seat */ bot: Level | null; ready: boolean }
+export interface Room { code: string; private: boolean; /** who sets the match, or nobody in a queue match */ host: Player | null; size: Size; fill: Level | null; auton: boolean; phase: 'wait' | 'play' | 'over'; seats: Seat[]; deadline: number | null; busy: boolean; field: Field | null; setup: Setup | null; scene: Extract<FromServer, { t: 'match' }>['ready'] | null; begins: number; empty: number | null }
 const START: Pose[] = [{ x: -60, y: -6, heading: 90 }, { x: -6, y: -60, heading: 0 }], LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export class Lobby {
@@ -40,6 +40,7 @@ export class Lobby {
   private leave(p: Player) {
     for (const n of [1, 2] as const) this.queues[n] = this.queues[n].filter(q => q !== p); p.wait = null; const r = p.room, s = this.seat(p); p.room = null; this.dirty = true; if (!r || !s) return;
     s.player = null; s.ready = false; for (const q of r.seats) this.note(q.player, `${p.name} left.`);
+    this.hosted(r, p);
     if (r.phase === 'play') { s.ai = r.fill ?? STAND_IN; const i = r.seats.indexOf(s); r.field?.hand(i, s.ai); r.field?.sit(i, null); } if (r.seats.every(q => !q.player)) this.close(r); else if (r.phase === 'wait' && !r.private && !r.fill) this.again(r, 'You are first in the queue again.'); else if (r.phase !== 'play') this.begin(r); // the others may all be ready
   }
   /** Breaks up a queue match that cannot begin. Everybody in it goes back to the front of the queue. */
@@ -57,7 +58,7 @@ export class Lobby {
     if (m.t === 'queue') { if (r?.phase === 'play') return this.note(p, 'Leave the match first.'); this.leave(p); p.robot = m.robot; p.wait = { size: m.size, fill: m.fill, auton: !!m.auton, since: this.host.now() }; this.queues[m.size].push(p); return; }
     if (m.t === 'create') {
       if (r?.phase === 'play') return this.note(p, 'Leave the match first.'); if (this.rooms.size >= LIMITS.rooms) return this.note(p, 'All rooms are taken. Try again later.');
-      this.leave(p); p.robot = m.robot; this.sit(this.room(m.size, m.fill, !!m.auton, true), p); return;
+      this.leave(p); p.robot = m.robot; this.sit(this.room(m.size, m.fill, !!m.auton, true, p), p); return;
     }
     if (m.t === 'join') {
       if (r?.phase === 'play') return this.note(p, 'Leave the match first.'); const now = this.host.now(); if (now - p.missAt > 60) p.misses = 0; if (p.misses >= LIMITS.misses) return this.note(p, 'Too many wrong codes. Wait a minute.');
@@ -65,16 +66,18 @@ export class Lobby {
       if (to.phase === 'play') return this.step(to, p); if (to.seats.every(q => q.player)) { const gone = to.seats.find(q => !q.player!.online && now - q.player!.lost > WAIT.free)?.player; if (!gone) return this.note(p, 'That room is full.'); this.leave(gone); this.players.delete(gone); } this.leave(p); p.robot = m.robot; this.sit(to, p); for (const q of to.seats) if (q.player !== p) this.note(q.player, `${p.name} joined.`); return;
     }
     if (!r || !s || r.phase === 'play') return;
-    if (m.t === 'side') { if (s.side === m.side) return; const to = r.seats.find(q => q.side === m.side && !q.player); if (!to) return this.note(p, `${m.side === 'red' ? 'Red' : 'Blue'} is full.`); s.player = null; s.ready = false; to.player = p; to.ready = false; }
+    if ((m.t === 'size' || m.t === 'fill' || m.t === 'auton' || m.t === 'bot') && r.private && r.host !== p) return this.note(p, `Only ${r.host?.name ?? 'the host'} can set the match.`);
+    if (m.t === 'side') { if (s.side === m.side) return; const to = r.seats.find(q => q.side === m.side && !q.player); if (!to) return this.note(p, `${m.side === 'red' ? 'Red' : 'Blue'} is full.`); s.player = null; s.ready = false; to.player = p; to.ready = false; to.bot = null; }
     if (m.t === 'size' && r.private && r.size !== m.size) this.resize(r, m.size, p);
     if (m.t === 'fill' && r.private) { r.fill = m.fill; for (const q of r.seats) q.ready = false; }
     if (m.t === 'auton' && r.private && r.auton !== m.on) { r.auton = m.on; for (const q of r.seats) { q.ready = false; if (q !== s) this.note(q.player, `${p.name} turned autonomous ${m.on ? 'on' : 'off'}.`); } }
+    if (m.t === 'bot' && r.private) { const q = r.seats[m.seat]; if (!q) return this.note(p, 'This match has no seat like that.'); if (q.player) return this.note(p, 'That seat is taken.'); q.bot = m.level; q.ready = m.level !== null; this.dirty = true; this.begin(r); }
     if (m.t === 'ready') { p.robot = m.robot; p.plan = m.plan ?? { by: 'computer' }; const no = m.on && r.auton ? this.clash(r, s) : null; if (no) this.note(p, no); s.ready = m.on && !no; this.begin(r); }
   }
   /** Into a running match, on a robot whose driver is gone. So a friend who closed the page by mistake can come back with the link. */
   private step(r: Room, p: Player) {
     const now = this.host.now(), i = r.seats.findIndex((s, i) => r.setup?.robots[i].driver === 'human' && (!s.player || (!s.player.online && now - s.player.lost > WAIT.free))); if (i < 0 || !r.field || !r.scene) return this.note(p, 'That match is still running. Try again when it is over.');
-    const s = r.seats[i], old = s.player; this.leave(p); if (old) { old.room = null; this.players.delete(old); if (p.name.replace(/ \d+$/, '') === old.name) p.name = old.name; } s.player = p; s.ai = null; p.room = r; const b = r.setup!.robots[i]; p.robot = b.config; b.routine = null; b.player = p.name; // the routine was somebody else's
+    const s = r.seats[i], old = s.player; this.leave(p); if (old) { old.room = null; this.players.delete(old); if (p.name.replace(/ \d+$/, '') === old.name) p.name = old.name; } s.player = p; s.ai = null; p.room = r; this.hosted(r, old); const b = r.setup!.robots[i]; p.robot = b.config; b.routine = null; b.player = p.name; // the routine was somebody else's
     r.field.sit(i, p); r.field.hand(i, null); this.tell(); this.show(r, i); /* the page only takes a match when it knows that it is in a room */ for (const q of r.seats) if (q.player !== p) this.note(q.player, old?.name === p.name ? `${p.name} is back.` : `${p.name} drives now${old ? ` for ${old.name}` : ''}.`);
   }
   /** Why somebody's routine cannot be run in this room. */
@@ -88,18 +91,20 @@ export class Lobby {
     const out: Pose[] = [], cfg = (s: Seat) => s.player?.robot ?? DEFAULT_ROBOT, own = (s: Seat) => (r.auton && s.player?.plan.by === 'routine' ? s.player.plan.routine.start : null); r.seats.forEach((s, i) => { const o = own(s); if (o) out[i] = o; });
     r.seats.forEach((s, i) => { out[i] ??= START.find(p => r.seats.every((q, k) => q.side !== s.side || !out[k] || !overlap(p, cfg(s), out[k], cfg(q)))) ?? START[i % r.size]; }); return out;
   }
-  private room(size: Size, fill: Level | null, auton: boolean, priv: boolean): Room {
+  private room(size: Size, fill: Level | null, auton: boolean, priv: boolean, host: Player | null): Room {
     let code = this.host.code?.() ?? ''; if (!code || this.rooms.has(code)) do code = Array.from({ length: 5 }, () => LETTERS[Math.floor(this.host.random() * LETTERS.length)]).join(''); while (this.rooms.has(code));
-    const r: Room = { code, private: priv, size, fill, auton, phase: 'wait', deadline: null, busy: false, field: null, setup: null, scene: null, begins: 0, empty: null, seats: this.seats(size) }; this.rooms.set(code, r); return r;
+    const r: Room = { code, private: priv, host, size, fill, auton, phase: 'wait', deadline: null, busy: false, field: null, setup: null, scene: null, begins: 0, empty: null, seats: this.seats(size) }; this.rooms.set(code, r); return r;
   }
   /** Between 1 v 1 and 2 v 2. Everybody keeps their side if there is still a place on it. */
   private resize(r: Room, size: Size, by: Player) {
     const people = r.seats.filter(s => s.player); if (people.length > size * 2) return this.note(by, `${people.length} people are here, too many for ${size} v ${size}.`);
     r.field?.end(); r.field = null; r.phase = 'wait'; r.size = size; r.seats = this.seats(size); for (const s of people) { const to = r.seats.find(q => q.side === s.side && !q.player) ?? r.seats.find(q => !q.player)!; to.player = s.player; if (s.player !== by) this.note(s.player, `${by.name} changed the match to ${size} v ${size}.`); }
   }
-  private seats(size: Size) { return (['red', 'blue'] as const).flatMap(side => Array.from({ length: size }, (): Seat => ({ side, player: null, ai: null, ready: false }))); }
+  private seats(size: Size) { return (['red', 'blue'] as const).flatMap(side => Array.from({ length: size }, (): Seat => ({ side, player: null, ai: null, bot: null, ready: false }))); }
   /** On the side with fewer people. */
-  private sit(r: Room, p: Player) { const n = (a: Alliance) => r.seats.filter(s => s.side === a && s.player).length, side = n('blue') < n('red') ? 'blue' : 'red', s = r.seats.find(q => q.side === side && !q.player)!; s.player = p; s.ready = false; p.room = r; }
+  private sit(r: Room, p: Player) { const n = (a: Alliance) => r.seats.filter(s => s.side === a && s.player).length, side = n('blue') < n('red') ? 'blue' : 'red', s = r.seats.find(q => q.side === side && !q.player)!; s.player = p; s.bot = null; s.ready = false; p.room = r; }
+  /** Hands the room to somebody still in it when its host goes, so it can still be set up. */
+  private hosted(r: Room, gone: Player | null) { if (r.host === null || r.host !== gone) return; r.host = r.seats.find(q => q.player?.online)?.player ?? r.seats.find(q => q.player)?.player ?? null; const next = r.host; if (next) for (const q of r.seats) if (q.player && q.player !== gone) this.note(q.player, `${next.name} is the host now.`); }
   // ---------- the clock ----------
   /** Call a few times a second. */
   tick() {
@@ -116,7 +121,7 @@ export class Lobby {
     for (;;) {
       if (this.rooms.size >= LIMITS.rooms) return; const q = this.queues[size].filter(p => p.online), first = q.find(p => p.wait!.fill && now - p.wait!.since >= WAIT.fill);
       const go = q.length >= size * 2 ? q.slice(0, size * 2) : first ? q.filter(p => p.wait!.fill).slice(0, size * 2) : null; if (!go) return;
-      const fill = go.length < size * 2 ? first!.wait!.fill : null, r = this.room(size, fill, go.every(p => p.wait!.auton), false); this.queues[size] = this.queues[size].filter(p => !go.includes(p)); for (const p of go) this.sit(r, p); r.deadline = now + WAIT.ready; this.dirty = true;
+      const fill = go.length < size * 2 ? first!.wait!.fill : null, r = this.room(size, fill, go.every(p => p.wait!.auton), false, null); this.queues[size] = this.queues[size].filter(p => !go.includes(p)); for (const p of go) this.sit(r, p); r.deadline = now + WAIT.ready; this.dirty = true;
     }
   }
   /** Somebody did not press Ready. The others go back to the front of the queue. */
@@ -126,9 +131,9 @@ export class Lobby {
   }
   /** Starts once everybody is ready and no seat is empty. */
   private begin(r: Room) {
-    const people = r.seats.filter(s => s.player); if (r.phase === 'play' || !people.length || people.some(s => !s.ready || !s.player!.online) || (people.length < r.seats.length && !r.fill)) { if (r.busy) { r.busy = false; if (!r.private && r.phase === 'wait') r.deadline = this.host.now() + WAIT.ready; this.dirty = true; } return; }
+    const people = r.seats.filter(s => s.player); if (r.phase === 'play' || !people.length || people.some(s => !s.ready || !s.player!.online) || r.seats.some(q => !q.player && !q.bot && !r.fill)) { if (r.busy) { r.busy = false; if (!r.private && r.phase === 'wait') r.deadline = this.host.now() + WAIT.ready; this.dirty = true; } return; }
     if ([...this.rooms.values()].filter(q => q.phase === 'play').length >= this.host.fields) { if (!r.busy) { r.busy = true; r.deadline = null; this.dirty = true; } return; }
-    Object.assign(r, { busy: false, deadline: null, phase: 'play', scene: null, empty: null }); for (const s of r.seats) { s.ai = s.player ? null : r.fill; if (s.player) s.player.wait = null; }
+    Object.assign(r, { busy: false, deadline: null, phase: 'play', scene: null, empty: null }); for (const s of r.seats) { s.ai = s.player ? null : s.bot ?? r.fill; if (s.player) s.player.wait = null; }
     const places = this.places(r);
     const setup: Setup = (r.setup = { kind: 'h2h', objects: { ...DEFAULT_OBJECTS }, seed: Math.floor(this.host.random() * 1e6), variation: { inches: 0.3, deg: 1, objectsMm: 2 }, fieldCentric: true, practice: 'driver', bare: false, skipAuton: !r.auton,
       robots: r.seats.map((s, i) => { const plan = r.auton ? s.player?.plan : undefined; return { alliance: s.side, start: s.side === 'red' ? places[i] : turned(places[i]), config: s.player?.robot ?? DEFAULT_ROBOT, driver: s.player ? 'human' as const : 'none' as const, ai: s.ai, player: s.player?.name,
@@ -147,7 +152,7 @@ export class Lobby {
     const now = this.host.now(), r = p.room, q = p.wait && !r ? this.queues[p.wait.size] : null, fills = q?.filter(x => x.wait!.fill && x.online) ?? [];
     return { name: p.name, online: [...this.players].filter(x => x.online).length, waiting: { 1: this.queues[1].length, 2: this.queues[2].length }, links: this.host.links(p),
       queue: q && { size: p.wait!.size, place: q.indexOf(p) + 1, waiting: q.length, fill: p.wait!.fill, auton: p.wait!.auton, fillIn: p.wait!.fill && fills.length ? Math.max(0, Math.ceil(WAIT.fill - (now - Math.min(...fills.map(x => x.wait!.since))))) : null },
-      room: r && { code: r.private ? r.code : '', private: r.private, size: r.size, fill: r.fill, auton: r.auton, phase: r.phase, busy: r.busy, left: r.deadline === null ? null : Math.max(0, Math.ceil(r.deadline - now)), seats: r.seats.map(s => ({ side: s.side, name: s.player?.name ?? null, ai: r.phase === 'play' ? s.ai : s.player ? null : r.fill, ready: s.ready, online: !!s.player?.online, you: s.player === p, robot: (s.player?.robot ?? DEFAULT_ROBOT).name })) } };
+      room: r && { code: r.private ? r.code : '', private: r.private, size: r.size, fill: r.fill, auton: r.auton, phase: r.phase, busy: r.busy, left: r.deadline === null ? null : Math.max(0, Math.ceil(r.deadline - now)), seats: r.seats.map(s => ({ side: s.side, name: s.player?.name ?? null, ai: r.phase === 'play' ? s.ai : s.player ? null : s.bot ?? r.fill, bot: s.bot, host: !!s.player && s.player === r.host, ready: s.ready, online: !!s.player?.online, you: s.player === p, robot: (s.player?.robot ?? DEFAULT_ROBOT).name })) } };
   }
   private tell() { for (const p of this.players) { if (!p.online) continue; const v = this.view(p), sig = JSON.stringify(v); if (sig === p.shown) continue; p.shown = sig; this.host.send(p, { t: 'lobby', ...v }); } }
   /** Something that `view` shows has changed outside. */
