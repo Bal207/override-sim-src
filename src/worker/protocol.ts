@@ -3,6 +3,7 @@ import type { WinCheck } from '../core/scoring.ts';
 import type { LoadItem, Phase, Verdict, Violation, Warning } from '../core/match.ts';
 import type { ObjectProps } from '../core/model.ts';
 import type { RobotConfig } from '../core/robot.ts';
+import type { Identified, Measurements } from '../core/identify.ts';
 import type { Routine, StepLog } from '../core/routine.ts';
 import type { Pad } from '../core/session.ts';
 import type { Level } from '../core/ai.ts';
@@ -33,11 +34,12 @@ export type ToWorker =
   | { t: 'new'; setup: Setup; /** given back with every answer about this match */ run?: number } | { t: 'start'; from?: number } | { t: 'resume' } | { t: 'stop' } | { t: 'pause'; on: boolean } | { t: 'speed'; v: number } | { t: 'pad'; pad: Pad }
   | { t: 'load'; loader: number; item: LoadItem; color: Color | 'any'; flip: boolean; grayUp: boolean } | { t: 'sleeve'; loader: number; up: boolean }
   | { t: 'bring'; q: LoadRequest }
-  | { t: 'trials'; setup: Setup; count: number; first?: number } | { t: 'rehearse'; setup: Setup; id: number };
+  | { t: 'trials'; setup: Setup; count: number; first?: number } | { t: 'rehearse'; setup: Setup; id: number }
+  | { t: 'identify'; id: number; config: RobotConfig; measurements: Measurements };
 /** Blows as [body, what it hit (0: something fixed), change of speed in m/s], and valves as [robot, which of `pistonsOf`'s, 1 on or 0 off], one after the other. */
 export interface Taps { hits: number[]; air: number[] }
 export type FromWorker =
   | { t: 'ready'; nbody: number; kinds: string[]; pins: { body: number; top: Color; bottom: Color }[]; cups: number[]; /** other games than Override: which, and its loose pieces */ game?: GameId; pieces?: { body: number; kind: string; color?: string }[] }
   | { t: 'frame'; time: number; /** simulated seconds really passed at `wall` (ms since 1970), between steps */ clock: number; wall: number; /** 0 while nothing moves */ speed: number; buf: Float32Array; status: Status; /** what there was to hear since the last frame. Missing over the network, where the page listens to the pictures */ taps?: Taps } // 7 floats per body, then every wheel angle, robot by robot
   | { t: 'note'; text: string } | { t: 'code'; robot: number; logs: string[]; screen?: string[]; controller?: string[] } | { t: 'recording'; frames: number[][] }
-  | { t: 'trial'; i: number; trial: Trial } | { t: 'trialsDone' } | { t: 'rehearsal'; result: Rehearsal } | { t: 'error'; text: string };
+  | { t: 'trial'; i: number; trial: Trial } | { t: 'trialsDone' } | { t: 'rehearsal'; result: Rehearsal } | { t: 'identified'; id: number; result: Identified } | { t: 'error'; text: string };

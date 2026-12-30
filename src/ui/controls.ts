@@ -16,7 +16,7 @@ export type Target = Button | Stick | Way | MatchAct;
 /** Keyboard: a key code such as KeyW. Gamepads: b3 = button 3, a1 = axis 1, a1r = axis 1 reversed, a1+ and a1- = one half of it used as a button, h9u = up on the hat in axis 9. */
 export type Input = string;
 export type Binds = Partial<Record<Target, Input[]>>;
-export type Style = 'split' | 'arcade' | 'tank';
+export type Style = 'split' | 'arcade' | 'curvature' | 'tank';
 export interface Sticks { dead: number; curve: number; drive: number; turn: number; swap: boolean; style: Style; invert: Record<Stick, boolean> }
 export interface Profile { name: string; binds: Record<Device, Record<Mode, Binds>>; sticks: Record<'pad' | 'vex', Sticks> }
 /** The camera views, as in scene.ts. */
@@ -43,8 +43,8 @@ export const DEFAULTS: Record<Device, Record<Mode, Binds>> = {
   pad: { builtin: { ...STICK, L1: ['b1'], L2: ['b2'], X: ['b3'], R1: ['b7', 'b12'], R2: ['b6', 'b13'], LEFT: ['b4', 'b14'], RIGHT: ['b5', 'b15'], Y: ['b10'], B: ['b11'], A: ['b8'] }, code: V5 },
   vex: { builtin: V5, code: V5 },
 };
-/** Default curve: a little gentler near the centre, full speed at the edge. */
-export const DEFAULT_CURVE = 0.25;
+/** Default curve: gentle near the centre, full speed at the edge. */
+export const DEFAULT_CURVE = 0.5;
 export const plainSticks = (): Sticks => ({ dead: 0, curve: DEFAULT_CURVE, drive: 1, turn: 1, swap: false, style: 'split', invert: { LX: false, LY: false, RX: false, RY: false } });
 export const newProfile = (name: string): Profile => ({ name, binds: { keys: { builtin: {}, code: {} }, pad: { builtin: {}, code: {} }, vex: { builtin: {}, code: {} } }, sticks: { pad: plainSticks(), vex: plainSticks() } });
 export const VIEWS: [View, string][] = [['driver', 'Driver'], ['chase', 'Chase'], ['onboard', 'Robot'], ['free', 'Free'], ['plan', 'Top']];
@@ -75,7 +75,7 @@ const cleanName = (v: unknown, or: string) => (typeof v === 'string' && v.trim()
 export function readProfile(v: unknown, or = 'Profile'): Profile {
   const o = bag(v), p = newProfile(cleanName(o.name, or)), b = bag(o.binds), s = bag(o.sticks);
   for (const d of DEVICES) for (const m of MODES) { const from = bag(bag(b[d])[m]); for (const t of TARGETS) if (Array.isArray(from[t])) { const got = from[t] as unknown[], ok = got.filter(i => fits(d, t, i)) as Input[]; if (ok.length || !got.length) setInputs(p, d, m, t, ok); } }
-  for (const d of ['pad', 'vex'] as const) { const x = bag(s[d]), i = bag(x.invert), d0 = plainSticks(); p.sticks[d] = { dead: within(x.dead, 0, 0.4, d0.dead), curve: within(x.curve, 0, 1, d0.curve), drive: within(x.drive, 0.2, 1.5, d0.drive), turn: within(x.turn, 0.2, 1.5, d0.turn), swap: x.swap === true, style: x.style === 'arcade' || x.style === 'tank' ? x.style : d0.style, invert: { LX: i.LX === true, LY: i.LY === true, RX: i.RX === true, RY: i.RY === true } }; }
+  for (const d of ['pad', 'vex'] as const) { const x = bag(s[d]), i = bag(x.invert), d0 = plainSticks(); p.sticks[d] = { dead: within(x.dead, 0, 0.4, d0.dead), curve: within(x.curve, 0, 1, d0.curve), drive: within(x.drive, 0.2, 1.5, d0.drive), turn: within(x.turn, 0.2, 1.5, d0.turn), swap: x.swap === true, style: x.style === 'arcade' || x.style === 'curvature' || x.style === 'tank' ? x.style : d0.style, invert: { LX: i.LX === true, LY: i.LY === true, RX: i.RX === true, RY: i.RY === true } }; }
   return p;
 }
 /** Saved settings of any age or state. Whatever cannot be used falls back to its default. */
@@ -111,7 +111,9 @@ export const shape = (v: number, dead: number, curve: number) => { const a = Mat
 export function shapeSticks(raw: [number, number, number, number], s: Sticks, mode: Mode): [number, number, number, number] {
   let [lx, ly, rx, ry] = STICKS.map((k, i) => shape(raw[i], s.dead, s.curve) * (s.invert[k] ? -1 : 1)); if (s.swap) [lx, ly, rx, ry] = [rx, ry, lx, ly];
   if (mode === 'code') return [lx, ly, rx, ry];
-  if (s.style === 'arcade') [lx, rx] = [rx, lx]; else if (s.style === 'tank') [lx, ly, rx] = [(lx + rx) / 2, (ly + ry) / 2, (ly - ry) / 2];
+  if (s.style === 'arcade') [lx, rx] = [rx, lx];
+  else if (s.style === 'curvature') { const throttle = ly, turn = lx; lx = rx; rx = Math.abs(throttle) < 0.05 ? turn : turn * Math.abs(throttle); } // turn with the throttle: gentle when slow, in place when stopped
+  else if (s.style === 'tank') [lx, ly, rx] = [(lx + rx) / 2, (ly + ry) / 2, (ly - ry) / 2];
   const c = (v: number) => Math.max(-1, Math.min(1, v)); return [c(lx * s.drive), c(ly * s.drive), c(rx * s.turn), ry];
 }
 
@@ -192,7 +194,7 @@ export function keyHelp(p: Profile, c: RobotConfig, m: Mode, d: 'pad' | 'vex' = 
   /** The usual wording while nothing in the row was changed, otherwise the user's keys. */
   const row = (ts: Target[], keys: string, pad: string, does: string, sticks: Target[] = []): Row => {
     const near = [...sticks, ...ts.filter(t => !(WAYS as string[]).includes(t))], usual = all(d, near) && (m === 'code' || (d === 'pad' && brand === 'xbox')) ? pad : ''; let q = usual || first(d, near); const st = p.sticks[d];
-    if (sticks.length && (usual || all(d, near))) { const left = sticks[0] === 'LX' !== st.swap; q = m === 'builtin' && st.style === 'tank' ? (sticks[0] === 'LX' ? 'Both sticks' : 'Sticks apart') : m === 'builtin' && st.style === 'arcade' && sticks[0] === 'RX' ? `${st.swap ? 'Right' : 'Left'} stick sideways` : left ? 'Left stick' : 'Right stick'; }
+    if (sticks.length && (usual || all(d, near))) { const left = sticks[0] === 'LX' !== st.swap; q = m === 'builtin' && st.style === 'tank' ? (sticks[0] === 'LX' ? 'Both sticks' : 'Sticks apart') : m === 'builtin' && (st.style === 'arcade' || st.style === 'curvature') && sticks[0] === 'RX' ? `${st.swap ? 'Right' : 'Left'} stick sideways` : left ? 'Left stick' : 'Right stick'; }
     return [all('keys', ts) && keys ? keys : (ts.includes('sleeve1') || ts.includes('slow')) && first('keys', ts) ? `Hold ${first('keys', ts).replace(' and ', ' or ')}` : first('keys', ts), q, does];
   };
   const else_ = c.game && c.game !== 'override' ? gameOf(c.game) : null, game: Row[] = else_ && !else_.loads ? [] : [row(['load1', 'load2'], '1 and 2', '', else_?.loads ?? 'Load your lower or upper loader')], sleeve = (r: Row): Row[] => (else_ ? [] : [r]);

@@ -10,7 +10,7 @@ export interface ControlsHost {
   /** Called when the window opens. What it returns is called when it closes. */ opened(): () => void; closed(): void;
 }
 const DEVICES: [Device, string][] = [['keys', 'Keyboard'], ['pad', 'Gamepad'], ['vex', 'V5 controller']];
-const STYLES: Record<Style, [string, string]> = { split: ['Two sticks', 'The left stick drives, the right stick turns.'], arcade: ['One stick', 'The left stick drives and turns. On robots that can drive sideways, the right stick does that.'], tank: ['Tank', 'Each stick drives its own side of the robot.'] };
+const STYLES: Record<Style, [string, string]> = { split: ['Two sticks', 'Split arcade: the left stick drives, the right stick turns.'], arcade: ['Arcade', 'One stick: the left stick drives forward and turns. On robots that can drive sideways, the right stick strafes.'], curvature: ['Curvature', 'The left stick drives forward and turns. Turns are gentler when you drive slowly, and turn in place when stopped. On robots that can drive sideways, the right stick strafes.'], tank: ['Tank', 'Each stick drives its own side of the robot.'] };
 const SMALL: Partial<Record<Button, string>> = { UP: '▲', DOWN: '▼', LEFT: '◀', RIGHT: '▶' };
 /** Place of every part of the drawing: x, y, width, height. */
 const PLACES: Record<Button, [number, number, number, number]> = { L1: [44, 6, 74, 19], L2: [44, 28, 74, 15], R1: [242, 6, 74, 19], R2: [242, 28, 74, 15], UP: [124, 139, 22, 22], DOWN: [124, 183, 22, 22], LEFT: [102, 161, 22, 22], RIGHT: [146, 161, 22, 22], X: [214, 139, 22, 22], B: [214, 183, 22, 22], Y: [192, 161, 22, 22], A: [236, 161, 22, 22] };

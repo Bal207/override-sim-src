@@ -43,11 +43,18 @@ export class RobotSim {
   /** Speed and angle of each drive group's shaft. */
   shaft: { w: number; a: number }[]; imus: ImuState[]; rig: SensorRig;
   private lastYaw = 0; private lastVel: V3 = [0, 0, 0]; private spread: number[]; private lifting: number;
+  /** Live contact record of each wheel, reused every physics step so the step makes no allocations. */
+  private at: { rx: number; ry: number; rz: number; ux: number; uy: number; vu: number; vl: number; fl: number; N: number; k: number; max: number; traction: boolean; f: number; slip: number; c: number }[];
+  private groupWheels: number[][]; private groupStuck: number[][]; private groupRubber: boolean[];
   body: number; q: number; v: number;
   private j: { lift: QV | null; wrist: QV | null; roll: QV | null; fL: QV | null; fR: QV | null }; /** Everything added to the robot besides the built-in claw and roller. */ readonly mechs: MechSim[]; private sens: number;
   constructor(readonly sim: Sim, readonly index: number, readonly place: RobotPlacement) {
     const c = place.config, p = `r${index}_`, s = sim;
     this.wheelDefs = wheels(c); this.kin = liftKin(c); this.holonomic = holonomic(c); this.slip = this.wheelDefs.map(() => 0); this.normal = this.wheelDefs.map(() => 0);
+    this.at = this.wheelDefs.map(() => ({ rx: 0, ry: 0, rz: 0, ux: 0, uy: 0, vu: 0, vl: 0, fl: 0, N: 0, k: 0, max: 0, traction: false, f: 0, slip: 0, c: 0 }));
+    this.groupWheels = c.drive.groups.map((_, gi) => this.wheelDefs.flatMap((wh, i) => (wh.group === gi ? [i] : [])));
+    this.groupStuck = this.groupWheels.map(m => new Array(m.length).fill(0));
+    this.groupRubber = this.groupWheels.map(m => m.some(i => this.wheelDefs[i].type === 'traction'));
     this.body = s.id('body', p + 'base');
     const f = s.joint(p + 'free'); this.q = f.q; this.v = f.v;
     this.j = { lift: this.kin.stages ? s.joint(p + 'lift1') : null, wrist: c.wrist.on && hasClaw(c) ? s.joint(p + 'wrist') : null, roll: c.roller.on ? s.joint(p + 'roll') : null, fL: hasClaw(c) ? s.joint(p + 'fL') : null, fR: hasClaw(c) ? s.joint(p + 'fR') : null };
@@ -120,44 +127,45 @@ export class RobotSim {
     const s = this.sim, d = s.data, c = this.cfg, D = c.drive, qf = d.qfrc_applied, qv = d.qvel, qp = d.qpos, m = this.mat;
     const volts = this.battery.update(this.motors.values(), dt);
     // --- drivetrain ---
-    const v = this.v, wl = [qv[v + 3], qv[v + 4], qv[v + 5]];
-    const w: V3 = [m[0] * wl[0] + m[1] * wl[1] + m[2] * wl[2], m[3] * wl[0] + m[4] * wl[1] + m[5] * wl[2], m[6] * wl[0] + m[7] * wl[1] + m[8] * wl[2]];
-    const F: V3 = [0, 0, 0], T: V3 = [0, 0, 0], stiff = (0.35 * c.massKg) / Math.max(1, this.wheelDefs.length) / dt, up = m[8] > 0.3;
-    const at = this.wheelDefs.map((wh, i) => {
-      const N = up ? Math.min(d.sensordata[this.sens + i], 200) : 0; this.normal[i] = N;
+    const v = this.v, wx = qv[v + 3], wy = qv[v + 4], wz0 = qv[v + 5];
+    const w0 = m[0] * wx + m[1] * wy + m[2] * wz0, w1 = m[3] * wx + m[4] * wy + m[5] * wz0, w2 = m[6] * wx + m[7] * wy + m[8] * wz0;
+    let F0 = 0, F1 = 0, T0 = 0, T1 = 0, T2 = 0; const stiff = (0.35 * c.massKg) / Math.max(1, this.wheelDefs.length) / dt, up = m[8] > 0.3;
+    const at = this.at, senses = d.sensordata;
+    for (let i = 0; i < this.wheelDefs.length; i++) {
+      const wh = this.wheelDefs[i], q = at[i], N = up ? Math.min(senses[this.sens + i], 200) : 0; this.normal[i] = N;
       const rx = m[0] * wh.x + m[1] * wh.y, ry = m[3] * wh.x + m[4] * wh.y, rz = m[6] * wh.x + m[7] * wh.y;
-      const vx = qv[v] + w[1] * rz - w[2] * ry, vy = qv[v + 1] + w[2] * rx - w[0] * rz;
+      const vx = qv[v] + w1 * rz - w2 * ry, vy = qv[v + 1] + w2 * rx - w0 * rz;
       const ux = m[0] * wh.ux + m[1] * wh.uy, uy = m[3] * wh.ux + m[4] * wh.uy, vu = vx * ux + vy * uy, vl = -vx * uy + vy * ux, traction = wh.type === 'traction';
       // Free rollers only drag sideways and keep their push. A traction wheel has one patch of rubber for both, solved with the shaft below.
       const max = (traction ? D.tractionMu : D.mu) * N, drag = D.rollingResistance * 2 * N;
-      return { rx, ry, rz, ux, uy, vu, vl, fl: traction ? 0 : -Math.max(-drag, Math.min(drag, stiff * vl)), N, k: wh.r * wh.gain, max, traction, f: 0, slip: 0, c: stiff };
-    });
+      q.rx = rx; q.ry = ry; q.rz = rz; q.ux = ux; q.uy = uy; q.vu = vu; q.vl = vl; q.fl = traction ? 0 : -Math.max(-drag, Math.min(drag, stiff * vl)); q.N = N; q.k = wh.r * wh.gain; q.max = max; q.traction = traction; q.f = 0; q.slip = 0; q.c = stiff;
+    }
     D.groups.forEach((g, gi) => {
-      const sh = this.shaft[gi], mine = at.filter((_, i) => this.wheelDefs[i].group === gi); let tau = 0, J = 1.4e-4 * Math.max(1, g.wheels.length);
+      const sh = this.shaft[gi], mine = this.groupWheels[gi]; let tau = 0, J = 1.4e-4 * Math.max(1, g.wheels.length);
       for (const def of g.motors) {
         const mo = this.motors.get(Math.abs(def.port))!, sg = Math.sign(def.port), ratio = ratioOf(g, def); mo.vel = (sg * sh.w) / ratio; mo.pos = (sg * sh.a) / ratio;
         const t = (sg * mo.drive(volts, dt)) / ratio; tau += t * (t * sh.w > 0 ? D.efficiency : 1) * this.spread[gi]; J += mo.inertia / (ratio * ratio);
       }
       // Implicit in shaft speed so the stiff tyre contact stays stable. Wheels that need more than their grip slide instead.
       // Sliding rubber pushes straight against its slip, so a scrubbing traction wheel still drives. `c` is the force per slip speed that gives.
-      let om = sh.w; const stuck = mine.map(() => 0), rubber = mine.some(q => q.traction);
+      let om = sh.w; const stuck = this.groupStuck[gi], rubber = this.groupRubber[gi];
       for (let round = 0; round < (rubber ? 12 : 1); round++) {
-        const was = om; stuck.fill(0); mine.forEach(q => { if (q.traction) q.c = Math.min(stiff, q.max / Math.max(1e-9, Math.hypot(om * q.k - q.vu, q.vl))); });
+        const was = om; stuck.fill(0); for (let j = 0; j < mine.length; j++) { const q = at[mine[j]]; if (q.traction) q.c = Math.min(stiff, q.max / Math.max(1e-9, Math.hypot(om * q.k - q.vu, q.vl))); }
         for (let pass = 0; pass <= mine.length; pass++) {
-          let a = J * sh.w + dt * tau, b = J; mine.forEach((q, i) => { if (stuck[i]) a -= dt * q.f * q.k; else { a += dt * q.c * q.k * q.vu; b += dt * q.c * q.k * q.k; } }); om = a / b;
-          let again = false; mine.forEach((q, i) => { if (stuck[i]) return; q.f = q.c * (om * q.k - q.vu); if (!q.traction && Math.abs(q.f) > q.max) { q.f = Math.sign(q.f) * q.max; stuck[i] = 1; again = true; } }); if (!again) break;
+          let a = J * sh.w + dt * tau, b = J; for (let j = 0; j < mine.length; j++) { const q = at[mine[j]]; if (stuck[j]) a -= dt * q.f * q.k; else { a += dt * q.c * q.k * q.vu; b += dt * q.c * q.k * q.k; } } om = a / b;
+          let again = false; for (let j = 0; j < mine.length; j++) { if (stuck[j]) continue; const q = at[mine[j]]; q.f = q.c * (om * q.k - q.vu); if (!q.traction && Math.abs(q.f) > q.max) { q.f = Math.sign(q.f) * q.max; stuck[j] = 1; again = true; } } if (!again) break;
         }
         if (Math.abs(om - was) < 1e-4) break;
       }
-      mine.forEach(q => { if (!q.traction) return; q.fl = -q.c * q.vl; const n = Math.hypot(q.f, q.fl); if (n > q.max) { q.f *= q.max / n; q.fl *= q.max / n; } });
-      mine.forEach(q => { q.slip = om * q.k - q.vu; }); sh.w = om; sh.a += om * dt;
+      for (let j = 0; j < mine.length; j++) { const q = at[mine[j]]; if (!q.traction) continue; q.fl = -q.c * q.vl; const n = Math.hypot(q.f, q.fl); if (n > q.max) { q.f *= q.max / n; q.fl *= q.max / n; } }
+      for (let j = 0; j < mine.length; j++) at[mine[j]].slip = om * at[mine[j]].k - at[mine[j]].vu; sh.w = om; sh.a += om * dt;
     });
-    at.forEach((q, i) => {
-      this.slip[i] = q.slip; const f = q.f - D.rollingResistance * q.N * Math.tanh(q.vu / 0.03), fx = f * q.ux - q.fl * q.uy, fy = f * q.uy + q.fl * q.ux;
-      F[0] += fx; F[1] += fy; T[0] -= q.rz * fy; T[1] += q.rz * fx; T[2] += q.rx * fy - q.ry * fx; // acts at the floor contact
-    });
-    qf[v] = F[0]; qf[v + 1] = F[1]; qf[v + 2] = 0;
-    for (let k = 0; k < 3; k++) qf[v + 3 + k] = m[k] * T[0] + m[3 + k] * T[1] + m[6 + k] * T[2];
+    for (let i = 0; i < at.length; i++) {
+      const q = at[i]; this.slip[i] = q.slip; const f = q.f - D.rollingResistance * q.N * Math.tanh(q.vu / 0.03), fx = f * q.ux - q.fl * q.uy, fy = f * q.uy + q.fl * q.ux;
+      F0 += fx; F1 += fy; T0 -= q.rz * fy; T1 += q.rz * fx; T2 += q.rx * fy - q.ry * fx; // acts at the floor contact
+    }
+    qf[v] = F0; qf[v + 1] = F1; qf[v + 2] = 0;
+    qf[v + 3] = m[0] * T0 + m[3] * T1 + m[6] * T2; qf[v + 4] = m[1] * T0 + m[4] * T1 + m[7] * T2; qf[v + 5] = m[2] * T0 + m[5] * T1 + m[8] * T2;
     // --- mechanisms: k is joint travel per radian of motor ---
     const mech = (defs: MotorDef[], ratio: number, k: number, qq: number, vv: number) => {
       let tau = 0; for (const def of defs) { const mo = this.motors.get(Math.abs(def.port))!, sg = Math.sign(def.port), kk = k * ((def.ratio ?? ratio) / ratio); mo.pos = (sg * qq) / kk; mo.vel = (sg * vv) / kk; tau += (sg * mo.drive(volts, dt)) / kk; } return tau;
@@ -176,6 +184,16 @@ export class RobotSim {
 type QV = { q: number; v: number };
 
 export interface SimOptions { kind: MatchKind; robots: RobotPlacement[]; objects?: ObjectProps; seed?: number; jitter?: number; bare?: boolean; /** another game than Override */ game?: Game }
+/** Compiled models are read-only and costly to build, so sessions with the same XML share one. Kept in this order; the oldest one no session uses is dropped when full.
+ *  Each load of the MuJoCo module has its own pointer types, so a model is only shared between sessions on the same load. */
+const MODELS = new WeakMap<MainModule, Map<string, { model: MjModel; refs: number }>>(), KEEP_MODELS = 6;
+function heldModel(mj: MainModule, xml: string) {
+  let map = MODELS.get(mj); if (!map) MODELS.set(mj, (map = new Map()));
+  let e = map.get(xml); if (e) { map.delete(xml); map.set(xml, e); e.refs++; return e; }
+  const model = mj.MjModel.from_xml_string(xml)!; e = { model, refs: 1 }; map.set(xml, e);
+  if (map.size > KEEP_MODELS) for (const [k, v] of map) if (map.size > KEEP_MODELS && v.refs === 0) { v.model.delete(); map.delete(k); }
+  return e;
+}
 export class Sim {
   time = 0; steps = 0; robots: RobotSim[] = [];
   pins: (Free & { top: Color; bottom: Color })[] = []; cups: Free[] = [];
@@ -185,10 +203,13 @@ export class Sim {
   /** Nothing on the floor. */ readonly bare: boolean; /** Set when this is not Override. Then pins, cups, toggles and sleeves are empty and `world` has the things of that game. */ readonly game: Game | null; world!: World; readonly robotCount: number;
   /** Pieces on their way through a robot, and which one: nothing can touch or pick them up there. */ readonly carried = new Map<number, number>();
   private wake = new Set<number>();
-  bodyKind: string[] = []; private geomBody: number[] = [];
+  bodyKind: string[] = []; private geomBody: number[] = []; private held: { model: MjModel; refs: number };
+  /** Contact pairs of the last physics state, shared by every reader at that step. Treat as read-only. */
+  private pairAt = -1; private pairs: [number, number][] = [];
+  private pressAt = -1; private pressed: [number, number, number[]][] = [];
   constructor(readonly mj: MainModule, o: SimOptions) {
     this.game = o.game ?? null; this.bare = !!o.bare; this.kind = o.kind; this.props = o.objects ?? DEFAULT_OBJECTS; this.rand = rng(o.seed ?? 1);
-    this.model = mj.MjModel.from_xml_string(o.game ? o.game.xml(o.kind, o.robots, this.props, this.bare) : buildModel(o.kind, o.robots, this.props, o.bare))!;
+    this.held = heldModel(mj, o.game ? o.game.xml(o.kind, o.robots, this.props, this.bare) : buildModel(o.kind, o.robots, this.props, o.bare)); this.model = this.held.model;
     this.data = new mj.MjData(this.model); cacheViews(this.data);
     const lay = startLayout(o.kind), fr = (n: string): Free => { const body = this.id('body', n), ja = this.model.body_jntadr[body]; return { body, q: this.model.jnt_qposadr[ja], v: this.model.jnt_dofadr[ja] }; };
     if (!o.game) { this.pins = lay.pins.map((p, i) => ({ ...fr('pin' + i), top: p.top, bottom: p.bottom }));
@@ -232,7 +253,7 @@ export class Sim {
   }
   /** For the parts of other games: wakes bodies up, brings all positions up to date after something was put somewhere, and random placement errors (1 sigma = 1). */
   rouse(...bodies: number[]) { for (const b of bodies) if (b) this.wake.add(b); }
-  refresh() { this.mj.mj_forward(this.model, this.data); }
+  refresh() { this.mj.mj_forward(this.model, this.data); this.pairAt = -1; this.pressAt = -1; }
   noise() { return gauss(this.rand); }
   tick() { for (let i = 0; i < TICK; i++) this.step(); }
   /** Every piece that can be moved, in any game. */ get loose(): Free[] { return this.game ? this.world.pieces : [...this.pins, ...this.cups]; }
@@ -254,17 +275,19 @@ export class Sim {
     if (cup !== null) this.place(this.cups[cup], [x, l.y, z], [0, 0, grayUp ? 1 : -1]);
     if (pin !== null) this.place(this.pins[pin], [x, l.y, cup !== null ? z + CUP_H / 2 + NEST + 0.001 : z], [0, 0, pinTop]);
   }
-  /** Bodies touching each other, as pairs of body ids. */
+  /** Bodies touching each other, as pairs of body ids. The same array for every reader at one physics step: treat it as read-only. */
   contacts(): [number, number][] {
+    if (this.pairAt === this.steps) return this.pairs; // every read of data.contact is a copy that must be freed
     const c = this.data.contact, g = this.geomBody, out: [number, number][] = [], n = c.size();
     for (let i = 0; i < n; i++) { const k = c.get(i)!; if (k.dist < 0.001) out.push([g[k.geom1], g[k.geom2]]); k.delete(); }
-    c.delete(); return out; // every read of data.contact is a copy that must be freed
+    c.delete(); this.pairs = out; this.pairAt = this.steps; return out;
   }
-  /** Which way bodies press on each other: for each touch, both bodies and the direction from the first to the second. */
+  /** Which way bodies press on each other: for each touch, both bodies and the direction from the first to the second. Shared like `contacts`: treat it as read-only. */
   presses(): [number, number, number[]][] {
+    if (this.pressAt === this.steps) return this.pressed;
     const c = this.data.contact, g = this.geomBody, out: [number, number, number[]][] = [], n = c.size();
     for (let i = 0; i < n; i++) { const k = c.get(i)!; if (k.dist < 0.001) out.push([g[k.geom1], g[k.geom2], Array.from(k.frame as ArrayLike<number>).slice(0, 3)]); k.delete(); }
-    c.delete(); return out;
+    c.delete(); this.pressed = out; this.pressAt = this.steps; return out;
   }
   private hitGeom: { GetView(): Int32Array } | null = null;
   /** First surface along a direction, ignoring one body. Returns null when nothing is there. */
@@ -273,5 +296,5 @@ export class Sim {
     const d = this.mj.mj_ray(this.model, this.data, from, dir, null as never, true, skip, this.hitGeom, null as never); return d < 0 ? null : { d, body: this.geomBody[this.hitGeom.GetView()[0]] };
   }
   outOfField(o: Free) { const p = this.data.xpos, b = o.body * 3; return Math.abs(p[b]) > HALF + 0.03 || Math.abs(p[b + 1]) > HALF + 0.03; }
-  dispose() { (this.hitGeom as unknown as { delete(): void } | null)?.delete(); this.data.delete(); this.model.delete(); }
+  dispose() { (this.hitGeom as unknown as { delete(): void } | null)?.delete(); this.data.delete(); this.held.refs--; }
 }

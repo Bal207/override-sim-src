@@ -53,7 +53,7 @@ export class Lobby {
     for (const g of GAMES.map(g => g.id)) for (const n of [1, 2] as const) this.queues[g][n] = this.queues[g][n].filter(q => q !== p); p.wait = null; const r = p.room, s = this.seat(p); p.room = null; this.dirty = true; if (!r || !s) return;
     s.player = null; s.ready = false; for (const q of r.seats) this.note(q.player, `${p.name} ${how}.`);
     this.hosted(r, p);
-    if (r.phase === 'play') { s.ai = r.fill ?? STAND_IN; const i = r.seats.indexOf(s); r.field?.hand(i, s.ai); r.field?.sit(i, null); } if (r.seats.every(q => !q.player)) this.close(r); else if (r.phase === 'wait' && !r.private && !r.fill) this.again(r, 'You are first in the queue again.'); else if (r.phase !== 'play' && !taken) this.begin(r); // the others may all be ready
+    if (r.phase === 'play') { s.ai = r.fill ?? STAND_IN; const i = r.seats.indexOf(s); r.field?.hand(i, s.ai); r.field?.sit(i, null); } if (r.seats.every(q => !q.player)) this.close(r); else if (r.phase === 'wait' && !r.private && !r.fill && !taken) this.again(r, 'You are first in the queue again.'); else if (r.phase !== 'play' && !taken) this.begin(r); // the others may all be ready
   }
   /** Breaks up a queue match that cannot begin. Everybody in it goes back to the front of the queue. */
   private again(r: Room, why: string, who = r.seats.flatMap(s => (s.player ? [s.player] : []))) {

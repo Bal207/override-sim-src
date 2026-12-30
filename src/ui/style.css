@@ -258,3 +258,34 @@ dialog { border-radius: var(--r2) } dialog.bots { width: min(1060px, 94vw); heig
 /* where the robots start */
 .start-map { margin-bottom: var(--s2) } .start-map svg { display: block; width: 100%; max-width: 360px; margin: 0 auto; touch-action: none; user-select: none } .start-map svg:focus-visible { outline-offset: -2px } .start-map .tile { fill: var(--field); stroke: var(--line); stroke-width: .5 } .start-map .tile.alt { fill: var(--rail) } .start-map .wall { fill: var(--edge) } .start-map .corner-mark, .start-map .midfield, .start-map .auton-line { stroke: var(--soft) } .start-map .goal-mark.black { fill: var(--edge) }
 .start-map .me { cursor: grab } .start-map .me.dragging { cursor: grabbing } .start-map .me .body { stroke: var(--ink); stroke-width: 1 } .start-map .me .front, .start-map .me .arm, .start-map .me .handle { fill: var(--ink) } .start-map .me .handle { cursor: grab } .start-map .me.bad .body { fill-opacity: .35; stroke-dasharray: 3 2 } .start-map .label { font: 700 9px var(--face) } .start-map .me .label { fill: #fff } .start-map p { margin: var(--s2) 0 0 }
+
+/* ---- polish: shared controls, dialogs and surfaces ---- */
+/* sliders: a clean track and a round thumb that answers to the pointer */
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: none; cursor: pointer }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: var(--press) }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--press) }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: var(--ink); border: 2px solid var(--paper); box-shadow: 0 1px 3px rgba(0, 0, 0, .28); transition: transform var(--quick) }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 2px solid var(--paper); box-shadow: 0 1px 3px rgba(0, 0, 0, .28) }
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.12) } input[type=range]:active::-webkit-slider-thumb { transform: scale(.96) }
+input[type=range]:disabled { opacity: .45; cursor: default }
+input[type=range]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 999px; box-shadow: none }
+/* fields: clear edge on hover, and a focus ring that stays inside the page look */
+input[type=number]:focus-visible, input:is([type=text], [type=password], [type=search]):focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--ink) }
+input[type=search] { border-color: var(--ctl) }
+/* thin scrollbars everywhere */
+::-webkit-scrollbar { width: 10px; height: 10px }
+::-webkit-scrollbar-track { background: transparent }
+::-webkit-scrollbar-thumb { background: var(--thumb); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box }
+::-webkit-scrollbar-thumb:hover { background: var(--edge); border: 3px solid transparent; background-clip: padding-box }
+/* dialogs float above a dimmed, softened page */
+dialog { border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .18) }
+dialog::backdrop { background: rgba(10, 13, 15, .58); backdrop-filter: blur(3px) }
+/* messages carry a coloured edge so they read at a glance */
+.notice { border-left-width: 3px }
+.notice.warn { border-left-color: var(--amber) }
+.notice.bad { border-left-color: var(--red-text) }
+.notice.ok { border-left-color: var(--good) }
+/* cards and buttons: a soft lift, never heavy */
+button.act { box-shadow: 0 1px 1px rgba(0, 0, 0, .04) }
+button.act:hover:not(:disabled) { box-shadow: 0 1px 3px rgba(0, 0, 0, .12) }
+.step, .card { box-shadow: 0 1px 2px rgba(0, 0, 0, .04) }

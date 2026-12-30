@@ -4,7 +4,8 @@ import { gameOf } from '../games/index.ts';
 import { numberOf } from '../games/numbers.ts';
 import { clawMotor, hasClaw, DRIFT_ROBOT, DRIVE_NAMES, LIFT_NAMES, MAX_TOTAL_W, SENSORS, driveGroups, driveLimit, freeAdi, freePort, holonomic, isArm, liftCartridge, liftKin, liftPreset, motorsOf, newSensor, power, problems, ratedRpm, ratioOf, speedAlong, type DriveGroup, type DrivePreset, type LiftType, type Mount, type MotorDef, type Reads, type RobotConfig, type Sensor, type SensorKind, type WheelType } from '../core/robot.ts';
 import type { Cartridge } from '../core/motor.ts';
-import type { RobotView } from '../worker/protocol.ts';
+import type { FromWorker, RobotView, ToWorker } from '../worker/protocol.ts';
+import type { Identified, Measurements } from '../core/identify.ts';
 import { setWheel, same, type Pick } from './builder.ts';
 import { chooseRobot, robotLine } from './robot-picker.ts';
 import { check, h, icon, iconButton, number, row, section, select } from './dom.ts';
@@ -21,10 +22,11 @@ export interface PanelHost { store(): Store; /** The robot changed: save, and se
 
 export class RobotPanel {
   part: Part = 'drive'; pick: Pick = null; matched = true; private past: string[] = []; private future: string[] = []; private now = '';
+  private meas: Partial<Measurements> = {}; private ident: Identified | null = null; private idBusy = false; private idWorker: Worker | null = null; private idSeq = 0;
   constructor(private host: PanelHost) { this.forget(); }
   private get c() { return myRobot(this.host.store()); }
   private snap() { const s = this.host.store(); return JSON.stringify({ robots: s.robots, robot: s.robot, objects: s.objects }); }
-  forget() { this.now = this.snap(); this.past = []; this.future = []; this.pick = null; }
+  forget() { this.now = this.snap(); this.past = []; this.future = []; this.pick = null; this.ident = null; }
   /** Call after any finished edit. */
   commit() { const s = this.snap(); if (s !== this.now) { this.past.push(this.now); if (this.past.length > 100) this.past.shift(); this.now = s; this.future = []; } this.host.changed(); this.host.redraw(); }
   private swap(a: string[], b: string[]) { const s = a.pop(); if (!s) return; b.push(this.now); this.now = s; Object.assign(this.host.store(), JSON.parse(s)); this.pick = null; this.host.changed(); this.host.redraw(); }
@@ -109,10 +111,42 @@ export class RobotPanel {
       section('On the field', check(s.beams, 'Draw lines to what each sensor sees', v => { s.beams = v; this.host.changed(); })),
       section('What to expect', h('p', {}, `Noise, camera angles and light levels are estimates. ${s.game === 'override' ? 'The names the AI Vision sensor gives pins and cups are a guess. ' : ''}Optical gestures are not simulated. The GPS sensor needs code strips on the walls, which events only have to provide for autonomous skills.`), !holonomic(c) && h('p', {}, 'A tank drive on all omni wheels can slide sideways without its motors noticing. Add a sideways tracking wheel, or swap in traction wheels.'))];
   }
+  // ---------- system identification ----------
+  /** Runs the robot model against the measurements entered and fits its physics numbers. */
+  private identify() {
+    const m = Object.fromEntries(Object.entries(this.meas).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0)) as Measurements;
+    if (!Object.keys(m).length) return this.host.warn('Enter at least one measurement for the robot to identify.');
+    this.idWorker?.terminate(); const id = ++this.idSeq, w = new Worker(new URL('../worker/sim.worker.ts', import.meta.url), { type: 'module' }); this.idWorker = w; this.idBusy = true; this.ident = null; this.host.redraw();
+    w.onmessage = (e: MessageEvent<FromWorker>) => {
+      if (w !== this.idWorker) return; const r = e.data;
+      if (r.t === 'identified' && r.id === id) { w.terminate(); this.idWorker = null; this.idBusy = false; const c = this.c, f = r.result.config; c.massKg = f.massKg; c.comHeightIn = f.comHeightIn; Object.assign(c.drive, { mu: f.drive.mu, tractionMu: f.drive.tractionMu, rollingResistance: f.drive.rollingResistance, efficiency: f.drive.efficiency }); this.ident = r.result; this.commit(); }
+      else if (r.t === 'error') { w.terminate(); this.idWorker = null; this.idBusy = false; this.host.warn(r.text); this.host.redraw(); }
+    };
+    w.onerror = (e: ErrorEvent) => { if (w !== this.idWorker) return; w.terminate(); this.idWorker = null; this.idBusy = false; this.host.warn(e.message || 'The identification worker stopped.'); this.host.redraw(); };
+    w.postMessage({ t: 'identify', id, config: structuredClone(this.c), measurements: m } satisfies ToWorker);
+  }
+  private measureRow(k: keyof Measurements, label: string, unit: string, min: number, max: number, how: string) {
+    return h('div', { class: 'tune' }, row(label, h('input', { type: 'number', value: this.meas[k] === undefined ? '' : String(this.meas[k]), placeholder: 'not measured', min, max, step: 'any', 'aria-label': label, onchange: (e: Event) => { const i = e.target as HTMLInputElement, v = parseFloat(i.value); if (Number.isFinite(v)) { const x = Math.max(min, Math.min(max, v)); i.value = String(x); this.meas[k] = x; } else { i.value = ''; delete this.meas[k]; } this.ident = null; } }), h('span', { class: 'unit' }, unit)), h('p', {}, how));
+  }
+  private identification() {
+    const rows = this.ident?.rows ?? [], notes = this.ident?.notes ?? [];
+    return section('Identify from measurements', h('p', { class: 'lead' }, 'Fill in the tests you can measure on the real robot. Identify runs the same rigid-body model as the match and fits mass, balance height, grip, rolling drag and drive efficiency. Empty rows are left alone.'),
+      this.measureRow('weightLb', 'Weight', 'lb', 5, 40, 'Weigh the robot with its battery in.'),
+      this.measureRow('tipAngleDeg', 'Tip angle', '°', 2, 85, 'Tilt it sideways on a board until it tips.'),
+      this.measureRow('slideRollerDeg', 'Roller grip angle', '°', 0.1, 79, 'Block the omni or mecanum wheels, tilt until the robot slides.'),
+      this.measureRow('slideTractionDeg', 'Traction grip angle', '°', 0.1, 79, 'The same test with traction wheels blocked.'),
+      this.measureRow('topSpeedFps', 'Top speed', 'ft/s', 0.5, 30, 'Full throttle straight on the tiles.'),
+      this.measureRow('sprintTimeS', '6 ft sprint', 's', 0.1, 10, 'Time from a stop to a line 6 ft ahead, at full throttle.'),
+      this.measureRow('coastSpeedFps', 'Coast from', 'ft/s', 0.3, 15, 'The speed where you put the sticks in neutral.'),
+      this.measureRow('coastDistanceFt', 'Coast distance', 'ft', 0.1, 11, 'How far it rolls in neutral before it stops.'),
+      this.measureRow('spinDps', 'Spin speed', '°/s', 10, 2000, 'Steady turn on the spot at full throttle.'),
+      h('div', { class: 'btns' }, h('button', { class: 'act', disabled: this.idBusy, onclick: () => this.identify() }, this.idBusy ? 'Identifying…' : 'Identify')),
+      this.ident && [h('p', { class: 'fact' }, 'Fitted in the simulator:'), h('table', { class: 'tries' }, h('thead', {}, h('tr', {}, ['Test', 'Measured', 'Simulated', 'Unit'].map(x => h('th', { scope: 'col' }, x)))), h('tbody', {}, rows.map(r => h('tr', {}, h('td', {}, r.label), h('td', {}, Number.isFinite(r.measured) ? +r.measured.toPrecision(4) : '—'), h('td', {}, Number.isFinite(r.simulated) ? r.simulated : '—'), h('td', {}, r.unit))))), ...notes.map(n => h('p', { class: 'bad' }, n))]);
+  }
   // ---------- measured numbers ----------
   private tuning() {
     const s = this.host.store(), c = this.c, d = c.drive, o = s.objects, G = gameOf(s.game), F = (label: string, v: number, set: (v: number) => void, unit: string, min: number, max: number, how: string) => h('div', { class: 'tune' }, row(label, number(+v.toPrecision(4), x => { set(x); this.commit(); }, { min, max, label }), h('span', { class: 'unit' }, unit)), h('p', {}, how));
-    return [h('p', { class: 'lead' }, 'These are estimates until you measure them.'),
+    return [h('p', { class: 'lead' }, 'These are estimates until you measure them.'), this.identification(),
       section('Robot', F('Weight', c.massKg / LB, v => { c.massKg = v * LB; }, 'lb', 5, 40, 'Weigh the robot with its battery.'), F('Balance height', c.comHeightIn, v => { c.comHeightIn = v; }, 'in', 1, 14, 'Height of the balance point with the lift down. Higher tips sooner.'), F('Omni and mecanum grip', d.mu, v => { d.mu = v; }, '× weight', 0.2, 1.6, 'Pull the robot with its wheels braked, using a scale. Divide force by weight.'), F('Traction wheel grip', d.tractionMu, v => { d.tractionMu = v; }, '× weight', 0.2, 1.8, 'The same test on traction wheels.'), F('Rolling drag', d.rollingResistance, v => { d.rollingResistance = v; }, '× weight', 0, 0.2, 'Raise it until a coasting robot stops as quickly as yours.'), F('Drive efficiency', d.efficiency * 100, v => { d.efficiency = v / 100; }, '%', 40, 100, 'Loss in gears and bearings. Lower it until top speed matches.')),
       section('Sensor error', F('IMU drift', c.noise.imuDegPerMin, v => { c.noise.imuDegPerMin = v; }, '° per minute', 0, 10, 'Leave the robot still for a minute and read the change.'), F('IMU scale error', c.noise.imuScale * 100, v => { c.noise.imuScale = v / 100; }, '%', -5, 5, 'Turn ten full circles by hand and compare with 3600°.'), F('Motor spread', c.noise.motorSpread * 100, v => { c.noise.motorSpread = v / 100; }, '%', 0, 15, 'How much one motor differs from another.'), F('Noise', c.noise.sensors * 100, v => { c.noise.sensors = v / 100; }, '%', 0, 500, 'Random error on every sensor. 0 makes them perfect.')),
       section('Field and objects', G.numbers.map(n => F(n.label, numberOf(o, n) * n.per, v => { const x = +(v / n.per).toPrecision(6); o[n.key] = Math.abs(x - n.def) < 1e-6 ? n.def : x; }, n.unit, n.lo, n.hi, n.how))),

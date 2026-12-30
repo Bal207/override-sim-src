@@ -16,7 +16,8 @@ import { current, type Turn } from '../worker/turn.ts';
 import type { FromWorker, Rehearsal, Setup, Status, ToWorker, Trial } from '../worker/protocol.ts';
 import { Builder } from './builder.ts';
 import { lendCad, loadCad, packCad, pruneCad, unpackCad } from './cad.ts';
-import { check, h, icon, iconButton, number, row, section, select } from './dom.ts';
+import { check, h, icon, iconButton, number, row, section, select, type Kid } from './dom.ts';
+import type { Pad } from '../core/session.ts';
 import { broken, Editor } from './editor.ts';
 import { showExport, showImport } from './exchange.ts';
 import { Tuner } from './tune.ts';
@@ -44,7 +45,7 @@ import { uiOf } from './games.ts';
 import { GAMES, computerBot, gameOf } from '../games/index.ts';
 import type { GameId } from '../games/game.ts';
 import { defaults, freshName, loadStore, makeSetup, myRobot, myStart, otherRobots, revive, saveStore, sectionOf, setupProblem, switchGame, turned as turnedIn, type Other, type Quick } from './store.ts';
-import { isDark, onTheme, setTheme } from './theme.ts';
+import { isDark, onTheme, setTheme, theme, type Theme } from './theme.ts';
 import { Cheers } from './cheer.ts';
 import { Demo } from './demo.ts';
 import { effectsOn, setEffects } from './effects.ts';
@@ -243,7 +244,8 @@ function drawHud() {
   const s = status, r = s?.robots[you()], past = scrub !== null || !!viewing; /* a replay knows nothing of motors */
   if (r && setup && !past && data.on) data.update(r, setup.robots[you()].config, simTime);
   const v = (l: string, x: string) => h('span', {}, l, h('b', {}, x)), l = past || !r ? [] : [...(r.tipped ? [v('Robot', 'tipped over')] : []), ...(s!.rate < 0.9 * speed && running() && !paused ? [v('Running at', `${s!.rate.toFixed(1)}×`)] : [])];
-  el.hud.toggleAttribute('hidden', !l.length || view === 'build' || (tab === 'routine' && view === 'plan')); el.hud.replaceChildren(...l);
+  const hide = !l.length || view === 'build' || (tab === 'routine' && view === 'plan'), sig = hide ? 'h' : l.map(x => x.textContent).join('|'); if (sig === hudSig) return; hudSig = sig;
+  el.hud.toggleAttribute('hidden', hide); el.hud.replaceChildren(...l);
 }
 function showData(on: boolean) { data.show(on); dataButton.setAttribute('aria-pressed', String(on)); document.body.toggleAttribute('data-data', on); if (on) drawHud(); }
 let padUsed = false, overSig = '';
@@ -367,19 +369,19 @@ function staging() {
 }
 /** Shows the match that the server has set up. */
 function beginOnline(m: { setup: Setup; ready: Extract<FromWorker, { t: 'ready' }>; startsIn: number }) {
-  netRated.hidden = true; if (!online.on) worker.postMessage({ t: 'pause', on: true } satisfies ToWorker); clearTimeout(resetTimer); resetting++; endPreview(); online.on = online.open = true; paused = false; count = null; endCount(); showResult(false); playing = false; scrub = null; keepReplay(); closeFile(); rec = null; ready = m.ready; path = []; seenFlags = []; status = null; setup = m.setup; lastPad = ''; staging(); el.flags.replaceChildren();
+  netRated.hidden = true; if (!online.on) worker.postMessage({ t: 'pause', on: true } satisfies ToWorker); clearTimeout(resetTimer); resetting++; endPreview(); online.on = online.open = true; paused = false; count = null; endCount(); showResult(false); playing = false; scrub = null; keepReplay(); closeFile(); rec = null; ready = m.ready; path = []; seenFlags = []; status = null; setup = m.setup; lastPad = null; staging(); el.flags.replaceChildren();
   scene.alliance = setup.robots[you()].alliance; scene.setup(m.ready, setup.robots, setup.bare, you()); uncover(); const f = (front = new Front(setup, m.ready, you())); scene.bend = (b, time, dt) => f.bend(b, time, performance.now(), dt, { delay: net.rtt, trail: net.clock.trail }, status, !net.lobby?.room?.seats.find(s => s.you)?.ai && net.state === 'on'); showScrub(); go('play'); setView(view === 'build' || view === 'plan' ? 'driver' : view); (document.activeElement as HTMLElement)?.blur();
   if (m.startsIn > 0.3) count = { left: m.startsIn, beat: m.startsIn / 3, text: `You are ${setup.robots[you()].alliance}. ${setup.skipAuton ? 'Driver control, 1:45.' : 'Autonomous first, 0:15.'}`, then: () => {} }; drawRun(); drawPanel(); toPanel(false);
 }
 /** Back to the field of this page. */
-function endOnline() { online.on = false; netInfo.textContent = ''; menu?.close(); front = scene.bend = null; online.stale = true; status = null; count = null; endCount(); showResult(false); keepReplay(); rec = null; scrub = null; playing = false; lastPad = ''; showScrub(); worker.postMessage({ t: 'pause', on: false } satisfies ToWorker); drawRun(); void reset(); setTimeout(() => { if (shell.at === 'play' && !online.on) go(online.open ? 'online' : 'home'); }); }
+function endOnline() { online.on = false; netInfo.textContent = ''; menu?.close(); front = scene.bend = null; online.stale = true; status = null; count = null; endCount(); showResult(false); keepReplay(); rec = null; scrub = null; playing = false; lastPad = null; showScrub(); worker.postMessage({ t: 'pause', on: false } satisfies ToWorker); drawRun(); void reset(); setTimeout(() => { if (shell.at === 'play' && !online.on) go(online.open ? 'online' : 'home'); }); }
 function leaveOnline(ask = false) { if (ask && net.lobby?.room?.phase === 'play' && !confirm(net.house?.friends ? 'Leave the match? It runs in this page, so it ends for your friends too.' : 'Leave the match? The computer drives your robot from here on.')) return; if (net.state === 'on' && !WEB) net.send({ t: 'leave' }); else { net.quit(); online.open = false; drawPanel(); if (shell.at === 'online') go('home'); } }
 function onlinePanel() {
   const idle = !net.lobby?.room && !net.lobby?.queue, back = idle && h('button', { class: 'text back', onclick: () => go('home') }, 'Back to single player');
   return [back && h('div', { class: 'links' }, back), ...playPanel(playHost), online.on && setup && loadsFold(setup.robots[you()].alliance, true), controlsFold()].filter(x => !!x) as HTMLElement[];
 }
 setInterval(() => { if (!online.on) return; if (!document.hidden) net.again(); if (net.state === 'on' && status && status.phase !== 'done' && net.silent > 1000) netInfo.textContent = `Nothing from the ${WEB ? 'room' : 'server'} for ${Math.round(net.silent / 1000)} s`; }, 200);
-document.addEventListener('visibilitychange', () => { if (document.hidden && online.on) net.drive({ axes: [0, 0, 0, 0], buttons: 0, face: null }); lastPad = ''; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && online.on) net.drive({ axes: [0, 0, 0, 0], buttons: 0, face: null }); lastPad = null; });
 /** Which game. It comes first on the Set up page, and stays out of the way while a match runs. */
 const gamePicker = () => h('section', { class: 'games', role: 'group', 'aria-label': 'Game' }, GAMES.map(g => h('button', { 'aria-pressed': String(g.id === S.game), title: g.about, onclick: () => openGame(g.id) }, h('b', {}, g.name), h('span', {}, g.season))));
 const pickMine = () => void chooseRobot({ title: 'Choose a robot', side: blue() ? 'blue' : 'red', list: S.robots.map((c, i) => ({ id: String(i), c })), now: String(S.robot), pick: i => { S.robot = +i; bots.forget(); touch(); drawPanel(); }, make: ['New robot', () => { bots.make(); openTab('robot'); }] });
@@ -436,10 +438,30 @@ function matchPanel() {
 }
 /** Everything that is the same for every match. */
 function settingsPanel() {
-  return [section('Picture', row('Picture quality', select(quality(), [['auto', 'Automatic'], ['high', 'High'], ['low', 'Low, for slow computers']] as [Quality, string][], v => { setQuality(v); drawPanel(); }, 'Picture quality')), h('p', {}, 'Automatic lowers the quality when the picture stutters.'), check(effectsOn(), 'Effects when points are made', v => { setEffects(v); drawPanel(); }), check(wantsFull(), 'Matches use the full screen', v => { setWantsFull(v); drawPanel(); })), section('Sound', soundSettings()), section('Driving', check(S.antiTip, 'Anti-tip while driving', v => set(() => { S.antiTip = v; })()), h('p', {}, 'Eases acceleration, braking and turning when the robot would tip over, so the driver does not tip it by default. With it off, only the raised-lift easing as before.')), section('Controls', ...controlsParts()), section('Replays', ...replays.panel()), section('Backup',
-      h('p', {}, signedIn() ? 'Routines, drives and robots are saved in this browser and your profile.' : 'Routines, drives and robots are saved in this browser only.'), h('div', { class: 'btns' }, h('button', { class: 'act', onclick: async () => save('bsim-backup.json', JSON.stringify({ ...S, cadFiles: await packCad(cadIds()) })) }, 'Save to a file'), h('button', { class: 'act', onclick: () => pickFile(async t => { try { const { cadFiles, ...v } = JSON.parse(t); if (!Array.isArray(v.routines)) throw 0; if (cadFiles) await unpackCad(cadFiles); S = revive(v); editor.forget(); bots.forget(); touch(); drawPanel(); } catch { flag('That file is not a BSIM backup.', 'warn'); } }) }, 'Load from a file'))),
-    FAN(),
-  ].filter(x => x !== null) as HTMLElement[];
+  /** One group of settings: a heading, a line that says what it is for, and the controls under them. */
+  const card = (title: string, note: string, wide: boolean, ...c: Kid[]) => h('section', { class: `set-card${wide ? ' wide' : ''}` }, h('div', { class: 'set-head' }, h('h2', {}, title), h('p', { class: 'set-note' }, note)), ...c);
+  const themes: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], t = theme();
+  return [
+    h('div', { class: 'set-intro' }, h('h1', {}, 'Settings'), h('p', {}, 'Choose how BSIM looks, sounds and drives. Your choices are saved in this browser.')),
+    h('div', { class: 'set-grid' },
+      card('Appearance', 'How the field and the pages look.', false,
+        row('Theme', h('div', { class: 'seg', role: 'group', 'aria-label': 'Theme' }, themes.map(([k, n]) => h('button', { 'aria-pressed': String(t === k), onclick: () => { setTheme(k); drawPanel(); } }, n)))),
+        row('Picture quality', select(quality(), [['auto', 'Automatic'], ['high', 'High'], ['low', 'Low, for slow computers']] as [Quality, string][], v => { setQuality(v); drawPanel(); }, 'Picture quality')),
+        h('p', { class: 'set-hint' }, 'Automatic lowers the quality when the picture stutters.'),
+        check(effectsOn(), 'Effects when points are made', v => { setEffects(v); drawPanel(); }),
+        check(wantsFull(), 'Matches use the full screen', v => { setWantsFull(v); drawPanel(); })),
+      card('Sound', 'Sounds of the field, robots and buttons.', false, soundSettings()),
+      card('Driving', 'Help behind the wheel.', false,
+        check(S.antiTip, 'Anti-tip while driving', v => set(() => { S.antiTip = v; })()),
+        h('p', { class: 'set-hint' }, 'Eases acceleration, braking and turning when the robot would tip over, so the driver does not tip it by default. With it off, only the raised-lift easing as before.')),
+      card('Backup', 'Take your work to another computer.', false,
+        h('p', {}, signedIn() ? 'Routines, drives and robots are saved in this browser and your profile.' : 'Routines, drives and robots are saved in this browser only.'),
+        h('div', { class: 'btns' }, h('button', { class: 'act', onclick: async () => save('bsim-backup.json', JSON.stringify({ ...S, cadFiles: await packCad(cadIds()) })) }, 'Save to a file'), h('button', { class: 'act', onclick: () => pickFile(async t => { try { const { cadFiles, ...v } = JSON.parse(t); if (!Array.isArray(v.routines)) throw 0; if (cadFiles) await unpackCad(cadFiles); S = revive(v); editor.forget(); bots.forget(); touch(); drawPanel(); } catch { flag('That file is not a BSIM backup.', 'warn'); } }) }, 'Load from a file'))),
+      card('Controls', 'Keyboard, any gamepad or a V5 controller.', true, ...controlsParts()),
+      card('Replays', 'What to keep after a match.', true, ...replays.panel()),
+    ),
+    h('div', { class: 'set-foot' }, FAN()),
+  ];
 }
 const load = (i: number) => { const g = setup?.game; if (g) { const by = setup!.robots[you()].alliance, at = LOADERS.filter(l => l.alliance === by).indexOf(LOADERS[i]); if (gameOf(g).loads) send({ t: 'bring', q: { at: Math.max(0, at), by } }); return; } const l = S.load; send({ t: 'load', loader: i, item: l.item, color: l.color, flip: l.flip, grayUp: l.grayUp }); };
 const holdButton = (t: string, i: number) => { const up = (v: boolean) => () => send({ t: 'sleeve', loader: i, up: v }); return h('button', { class: 'act', title: 'Hold to keep it raised', onpointerdown: up(true), onpointerup: up(false), onpointerleave: up(false) }, t); };
@@ -600,12 +622,15 @@ function askReset() { if (running() && setup?.kind !== 'practice' && performance
 /** What stick-up means in this view, as the user chose. Null for tanks and for the user's own code, which decide by themselves. */
 const facing = () => { if (!setup || setup.robots[you()].code || !holonomic(setup.robots[you()].config)) return null; const v = camera(); return faceOf(v, S.controls.steer[v], setup.robots[you()].alliance, v === 'free' ? scene.heading : 0); };
 addEventListener('keydown', () => { padUsed = false; });
-let last = performance.now(), lastPad = '', up = [false, false], padName: string | null = null, invSig = '', stepNow = -2;
+let last = performance.now(), lastPad: Pad | null = null, up = [false, false], padName: string | null = null, invSig = '', stepNow = -2, mineSide = '', mineIdx: number[] = [], hudSig = '';
+/** The value a pad sends to the robot, compared without making text of it every picture. */
+const samePad = (a: Pad | null, b: Pad) => !!a && a.buttons === b.buttons && a.face === b.face && a.axes[0] === b.axes[0] && a.axes[1] === b.axes[1] && a.axes[2] === b.axes[2] && a.axes[3] === b.axes[3];
 /** The first picture can be stamped earlier than this script ran, so no time is negative here. */
 function tick(now: number) {
-  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; const code0 = !!setup?.robots[you()].code, { pad, name, used } = readPad(dt, { face: facing(), heading: status?.robots[you()]?.heading, tank: !!setup && !holonomic(setup.robots[you()].config), code: code0, easy: S.controls.driving === 'easy', hold: !online.on /* over a slow line it would steer too late */ }), sig = JSON.stringify(pad); if (sig !== lastPad) { lastPad = sig; send({ t: 'pad', pad }); }
-  const mine = LOADERS.map((l, i) => ({ l, i })).filter(x => x.l.alliance === (setup?.robots[you()].alliance ?? 'red')).map(x => x.i); if (!document.querySelector('dialog[open]')) for (const a of padActs()) act(a, mine); else padActs(); (['sleeve1', 'sleeve2'] as const).forEach((k, i) => { const v = holding(k); if (v !== up[i]) { up[i] = v; send({ t: 'sleeve', loader: mine[i], up: v }); } });
-  if (name !== padName) { flag(name ? `Controller connected: ${name}` : 'Controller disconnected. Its sticks now read as centred.', 'warn'); padName = name; if (tab === 'match' && !typing()) drawPanel(); } el.note.textContent = padName ?? 'Keyboard';
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; const code0 = !!setup?.robots[you()].code, { pad, name, used } = readPad(dt, { face: facing(), heading: status?.robots[you()]?.heading, tank: !!setup && !holonomic(setup.robots[you()].config), code: code0, easy: S.controls.driving === 'easy', hold: !online.on /* over a slow line it would steer too late */ }); if (!samePad(lastPad, pad)) { lastPad = pad; send({ t: 'pad', pad }); }
+  const side = setup?.robots[you()].alliance ?? 'red'; if (side !== mineSide) { mineSide = side; mineIdx = LOADERS.map((l, i) => ({ l, i })).filter(x => x.l.alliance === side).map(x => x.i); } const mine = mineIdx;
+  if (!document.querySelector('dialog[open]')) for (const a of padActs()) act(a, mine); else padActs(); (['sleeve1', 'sleeve2'] as const).forEach((k, i) => { const v = holding(k); if (v !== up[i]) { up[i] = v; send({ t: 'sleeve', loader: mine[i], up: v }); } });
+  if (name !== padName) { flag(name ? `Controller connected: ${name}` : 'Controller disconnected. Its sticks now read as centred.', 'warn'); padName = name; if (tab === 'match' && !typing()) drawPanel(); } const note = padName ?? 'Keyboard'; if (el.note.textContent !== note) el.note.textContent = note;
   if (playing && scrub !== null) { const c = rec?.clip, p = c ? c.place(c.when(scrub) + dt * speed) : 0; if (!c || p >= c.length - 1) playing = false; if (c) seekTo(p, true); }
   if (used) padUsed = true; if (!name) padUsed = false;
   if (replayButton && (replayButton.textContent === 'Pause') !== playing) replayButton.textContent = playing ? 'Pause' : 'Play';

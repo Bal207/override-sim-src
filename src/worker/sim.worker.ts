@@ -3,6 +3,7 @@ import wasmUrl from '@mujoco/mujoco/mujoco.wasm?url';
 import { IN } from '../core/field.ts';
 import { applyCommands, encodeSensors } from '../core/device.ts';
 import { Session, idlePad } from '../core/session.ts';
+import { identify } from '../core/identify.ts';
 import { Picture } from './picture.ts';
 import { Tapper } from './taps.ts';
 import type { FromWorker, Setup, Status, ToWorker } from './protocol.ts';
@@ -112,6 +113,7 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   if (m.t === 'new') pending = m; // applied between ticks
   else if (m.t === 'trials') void trials(m.setup, m.count, m.first ?? 0).catch(x => { post({ t: 'error', text: (x as Error).message }); post({ t: 'trialsDone' }); });
   else if (m.t === 'rehearse') void rehearse(m.setup, m.id).catch(x => post({ t: 'error', text: (x as Error).message }));
+  else if (m.t === 'identify') void booted.then(() => { try { post({ t: 'identified', id: m.id, result: identify(mj, m.config, m.measurements) }); } catch (x) { post({ t: 'error', text: (x as Error).message }); } });
   else if (m.t === 'start') { wantStart = true; skipTo = m.from ?? 0; }
   else if (m.t === 'resume') s?.match.resume();
   else if (m.t === 'stop') { s?.match.stop(); wantStart = false; }

@@ -27,4 +27,6 @@ Nobody has published measurements for these, so the values are guesses that look
 
 ## Make it match your robot
 
-Measure your own robot and enter the numbers on the Robots page, under Tuning: weight, wheel grip, rolling drag and top speed matter most. A routine that works in the simulator still needs a run on a real field, because no two robots and fields are alike.
+The same rigid-body model is used for every robot, including robots you build of your own parts. Under Robots → Tuning, fill in the tests you can measure on your robot and press **Identify**. Identification runs those tests on the rigid-body simulator and fits the robot's weight, balance height, grip, rolling drag and drive efficiency to the measurements. It then shows each test as measured against simulated.
+
+You can also enter the numbers directly: weight, wheel grip, rolling drag and top speed matter most. A routine that works in the simulator still needs a run on a real field, because no two robots and fields are alike.

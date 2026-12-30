@@ -28,15 +28,17 @@ describe('reading the devices', () => {
     let want = [k('KeyD') - k('KeyA'), k('KeyW') - k('KeyS'), k('ArrowRight', 'KeyL') - k('ArrowLeft', 'KeyJ')]; if (o.code) { if (held.has('ArrowUp')) want[1] = 1; if (held.has('ArrowDown')) want[1] = -1; }
     else { want[2] = Math.max(-1, Math.min(1, want[2] + k('KeyE') - k('KeyQ'))); if (o.tank) want = [0, want[1], Math.max(-1, Math.min(1, want[2] + want[0]))]; else { const n = Math.hypot(want[0], want[1]); if (n > 1) { want[0] /= n; want[1] /= n; } } }
     const [up, down] = o.code ? [7, 14] : [8, 12]; ramp = ramp.map((v, i) => { const d = want[i] - v, m = dt * (want[i] ? up : down); return v + Math.max(-m, Math.min(m, d)); });
-    if (ramp.some(v => Math.abs(v) > 0.01)) { const s = k('ShiftLeft', 'ShiftRight') ? 0.4 : 1, d = Math.hypot(ramp[0], ramp[1]), f = !o.code && d > 1e-6 ? shape(d, 0, DEFAULT_CURVE) / d : 1, q = o.code ? ramp : [ramp[0] * f, ramp[1] * f, ramp[2], ramp[3]]; out.axes = [q[0] * 127 * s, q[1] * 127 * s, q[2] * 127 * s, 0]; }
+    if (ramp.some(v => Math.abs(v) > 0.01)) { const s = k('ShiftLeft', 'ShiftRight') ? 0.4 : 1, d = Math.hypot(ramp[0], ramp[1]), f = !o.code && d > 1e-6 ? shape(d, 0, DEFAULT_CURVE) / d : 1, q = o.code ? ramp : [ramp[0] * f, ramp[1] * f, shape(ramp[2], 0, DEFAULT_CURVE), ramp[3]]; out.axes = [q[0] * 127 * s, q[1] * 127 * s, q[2] * 127 * s, 0]; }
     for (const [c, b] of Object.entries(o.code ? CODE_KEYS : KEYS)) if (held.has(c)) out.buttons |= b; return out;
   }
-  test('a turn key reaches full turn at once, and a diagonal drive is as fast as a straight one', () => {
-    fire('keydown', 'KeyE'); const turn = input.readPad(0.14, { easy: true }).pad.axes[2]; expect(turn).toBeCloseTo(127, 0);
+  test('a turn key reaches full turn smoothly, and a diagonal drive is as fast as a straight one', () => {
+    fire('keydown', 'KeyE'); const early = input.readPad(0.06, { easy: true }).pad.axes[2]; expect(early).toBeGreaterThan(0); expect(early).toBeLessThan(60);
     on.blur.forEach(f => f({})); for (let i = 0; i < 20; i++) input.readPad(0.1);
-    fire('keydown', 'KeyW'); const fwd = input.readPad(0.14, { easy: true }).pad.axes;
+    fire('keydown', 'KeyE'); expect(input.readPad(0.18, { easy: true }).pad.axes[2]).toBeCloseTo(127, 0);
     on.blur.forEach(f => f({})); for (let i = 0; i < 20; i++) input.readPad(0.1);
-    fire('keydown', 'KeyW'); fire('keydown', 'KeyD'); const diag = input.readPad(0.14, { easy: true }).pad.axes; expect(Math.hypot(diag[0], diag[1])).toBeCloseTo(fwd[1], 0);
+    fire('keydown', 'KeyW'); const fwd = input.readPad(0.18, { easy: true }).pad.axes;
+    on.blur.forEach(f => f({})); for (let i = 0; i < 20; i++) input.readPad(0.1);
+    fire('keydown', 'KeyW'); fire('keydown', 'KeyD'); const diag = input.readPad(0.18, { easy: true }).pad.axes; expect(Math.hypot(diag[0], diag[1])).toBeCloseTo(fwd[1], 0);
   });
   test('every key and stick reads as mapped', () => {
     // Opposite keys for one direction at once are left out: they now always cancel.
@@ -110,7 +112,7 @@ describe('sticks', () => {
   test('dead zone and curve', () => { for (const v of [-1, -0.37, 0.02, 0.9]) expect(shape(v, 0, 0)).toBe(v); expect(shape(0.1, 0.1, 0)).toBe(0); expect(shape(0.55, 0.1, 0)).toBeCloseTo(0.5); for (const d of [0, 0.2]) for (const c of [0, 0.5, 1]) { expect(shape(1, d, c)).toBeCloseTo(1); expect(shape(-1, d, c)).toBeCloseTo(-1); } expect(shape(0.5, 0, 1)).toBeCloseTo(0.125); let last = -1; for (let v = -1; v <= 1; v += 0.01) { const y = shape(v, 0.15, 0.7); expect(y).toBeGreaterThanOrEqual(last - 1e-9); last = y; } });
   test('styles, swap, turn round and speed', () => {
     const s = { ...plainSticks(), curve: 0 }, f = (r: [number, number, number, number], o: Partial<typeof s>, m: Mode = 'builtin') => shapeSticks(r, { ...s, ...o }, m).map(v => v + 0);
-    expect(f([0.1, 0.2, 0.3, 0.4], {})).toEqual([0.1, 0.2, 0.3, 0.4]); expect(f([0.5, 1, 0, 0], { style: 'arcade' })).toEqual([0, 1, 0.5, 0]); expect(f([0, 1, 0, 1], { style: 'tank' }).slice(0, 3)).toEqual([0, 1, 0]); expect(f([0, 1, 0, -1], { style: 'tank' }).slice(0, 3)).toEqual([0, 0, 1]);
+    expect(f([0.1, 0.2, 0.3, 0.4], {})).toEqual([0.1, 0.2, 0.3, 0.4]); expect(f([0.5, 1, 0, 0], { style: 'arcade' })).toEqual([0, 1, 0.5, 0]); expect(f([0.5, 0.75, 0.25, 0], { style: 'curvature' })).toEqual([0.25, 0.75, 0.375, 0]); expect(f([0.5, 0, 0.25, 0], { style: 'curvature' })).toEqual([0.25, 0, 0.5, 0]); expect(f([0.5, 0.75, 0.25, 0], { style: 'curvature', turn: 0.5 })).toEqual([0.25, 0.75, 0.1875, 0]); expect(f([0, 1, 0, 1], { style: 'tank' }).slice(0, 3)).toEqual([0, 1, 0]); expect(f([0, 1, 0, -1], { style: 'tank' }).slice(0, 3)).toEqual([0, 0, 1]);
     expect(f([0.1, 0.2, 0.3, 0.4], { swap: true })).toEqual([0.3, 0.4, 0.1, 0.2]); expect(f([0, 1, 0, 0], { invert: { ...s.invert, LY: true } })[1]).toBe(-1); expect(f([0, 1, 1, 0], { drive: 0.5, turn: 1.5 }).slice(1, 3)).toEqual([0.5, 1]);
     expect(f([0, 1, 0, -1], { style: 'tank', drive: 0.5 }, 'code')).toEqual([0, 1, 0, -1]); // your own code reads the sticks as they are
   });
@@ -122,7 +124,7 @@ describe('saved mappings', () => {
   test('damaged ones fall back piece by piece', () => {
     for (const v of [null, 5, 'x', [], { profiles: 'no' }, { profiles: [] }, { profiles: [null, 3, []], current: 9 }]) { const c = readControls(v); expect(c.profiles).toHaveLength(1); expect(c.current).toBe(0); }
     const c = readControls({ current: 1e9, use: 4, profiles: [{ name: '  ', binds: { keys: { builtin: { L1: ['KeyM', 7, '<b>', 'Escape', 'KeyM'], L2: ['b3'], evil: ['KeyA'], fwd: 'KeyW', LX: ['KeyA'] } }, pad: { builtin: { LX: ['b1'], LY: ['a4r'], X: ['a99999', 'a2+'] } } }, sticks: { pad: { dead: NaN, curve: 9, drive: -4, style: 'odd', swap: 'yes', invert: 3 } } }, { name: 'Profile' }] });
-    expect(c.current).toBe(1); expect(c.use).toBe(''); expect(c.profiles.map(p => p.name)).toEqual(['Profile', 'Profile 2']); expect(c.profiles[0].binds.keys.builtin).toEqual({ L1: ['KeyM'] }); expect(c.profiles[0].binds.pad.builtin).toEqual({ LY: ['a4r'], X: ['a2+'] }); expect(c.profiles[0].sticks.pad).toEqual({ ...plainSticks(), curve: 1, drive: 0.2 });
+    expect(c.current).toBe(1); expect(c.use).toBe(''); expect(c.profiles.map(p => p.name)).toEqual(['Profile', 'Profile 2']); expect(c.profiles[0].binds.keys.builtin).toEqual({ L1: ['KeyM'] }); expect(c.profiles[0].binds.pad.builtin).toEqual({ LY: ['a4r'], X: ['a2+'] }); expect(c.profiles[0].sticks.pad).toEqual({ ...plainSticks(), curve: 1, drive: 0.2 }); expect(readControls({ profiles: [{ name: 'x', sticks: { pad: { style: 'curvature' } } }] }).profiles[0].sticks.pad.style).toBe('curvature');
     expect(readControls({ profiles: [JSON.parse('{"name":"x","binds":{"keys":{"builtin":{"__proto__":["KeyA"]}}}}')] }).profiles[0].binds.keys.builtin).toEqual({});
   });
   test('files', () => { const p = newProfile('Mine'); setInputs(p, 'pad', 'builtin', 'L1', ['b0']); expect(importProfile(exportProfile(p))).toEqual(p); for (const t of ['', '{}', 'null', '{"type":"other","profile":{}}', JSON.stringify(defaults())]) expect(importProfile(t)).toBeNull(); });
@@ -137,7 +139,7 @@ describe('the key list', () => {
   test('follows the mapping and the device', () => {
     const p = newProfile('x'), c = full(), find = (l: string[][], s: string) => l.find(r => r[2].startsWith(s))!; setInputs(p, 'keys', 'builtin', 'L1', ['KeyM']); setInputs(p, 'keys', 'builtin', 'left', ['KeyO']); setInputs(p, 'keys', 'builtin', 'reset', ['Backspace']); setInputs(p, 'pad', 'builtin', 'L1', ['b0']); setInputs(p, 'pad', 'builtin', 'pause', ['b9']); setInputs(p, 'keys', 'builtin', 'slow', ['KeyB']);
     const l = keyHelp(p, c, 'builtin'); expect(find(l, 'Open the claw').slice(0, 2)).toEqual(['M', 'A (bottom)']); expect(find(l, 'Drive. On')).toEqual(['W, O, S and D', 'Left stick', 'Drive. On a tank drive, O and D turn']); expect(find(l, 'Reset')[0]).toBe('Backspace twice'); expect(find(l, 'Pause')).toEqual(['P', 'Start', 'Pause']); expect(find(l, 'Drive slowly')[0]).toBe('Hold B');
-    const v = keyHelp(p, c, 'builtin', 'vex', 'v5'); expect(find(v, 'Open the claw')[1]).toBe('L1'); expect(find(v, 'Lift')[1]).toBe('R1 and R2'); expect(find(v, 'Turn')[1]).toBe('Right stick'); p.sticks.vex.style = 'arcade'; expect(find(keyHelp(p, c, 'builtin', 'vex', 'v5'), 'Turn')[1]).toBe('Left stick sideways');
+    const v = keyHelp(p, c, 'builtin', 'vex', 'v5'); expect(find(v, 'Open the claw')[1]).toBe('L1'); expect(find(v, 'Lift')[1]).toBe('R1 and R2'); expect(find(v, 'Turn')[1]).toBe('Right stick'); p.sticks.vex.style = 'arcade'; expect(find(keyHelp(p, c, 'builtin', 'vex', 'v5'), 'Turn')[1]).toBe('Left stick sideways'); p.sticks.vex.style = 'curvature'; expect(find(keyHelp(p, c, 'builtin', 'vex', 'v5'), 'Turn')[1]).toBe('Left stick sideways');
   });
 });
 

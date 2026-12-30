@@ -14,12 +14,12 @@ body.tour-views .views { opacity: 1 !important }
 .tour-tip.done { border-color: var(--good); box-shadow: 0 12px 38px rgba(0, 0, 0, .36), 0 0 0 2px var(--good) }
 .tour-head { display: flex; align-items: center; gap: 9px; font-size: 13px }
 .tour-badge { padding: 4px 8px; border-radius: 4px; background: var(--yellow); color: var(--on-yellow); font: 700 11px/1 var(--face); letter-spacing: .08em; text-transform: uppercase }
-.tour-step { color: var(--soft); font-variant-numeric: tabular-nums }
+.tour-step { color: var(--ink); font-variant-numeric: tabular-nums }
 .tour-skip { margin-left: auto; padding: 0; font-size: 13px; min-height: 0 }
 .tour-bar { height: 4px; border-radius: 2px; background: var(--press); overflow: hidden } .tour-bar i { display: block; height: 100%; background: var(--ink); transition: width .2s ease }
 .tour-tip.done .tour-bar i, .tour-tip.final .tour-bar i { background: var(--good) }
 .tour-task { display: grid; gap: 3px; animation: tour-in .18s cubic-bezier(.2, .8, .2, 1) both }
-.tour-task b { font: 700 17px/1.2 var(--face) } .tour-task span { color: var(--soft); font-size: 13px; line-height: 1.4 }
+.tour-task b { font: 700 17px/1.2 var(--face) } .tour-task span { color: var(--ink); font-size: 13px; line-height: 1.4 }
 .tour-tip.card .tour-task b { font-size: 25px } .tour-tip.card .tour-task span { font-size: 14px }
 .tour-tip.card.welcome .tour-task b { font-size: 27px }
 @keyframes tour-in { from { opacity: 0; transform: translateY(4px) } }

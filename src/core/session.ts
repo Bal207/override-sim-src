@@ -31,7 +31,7 @@ export class DriverControl {
   /** `ease` off drives without looking after a raised lift. */
   tick(p: Pad, ease = true) {
     this.pad = p;
-    const c = this.r.cfg, axis = (v: number) => (Math.abs(v) < 6 ? 0 : Math.max(-1, Math.min(1, v / 127))), max = topSpeed(c), spin = turnRate(c) * 0.955;
+    const c = this.r.cfg, axis = (v: number) => (Math.abs(v) < 6 ? 0 : Math.max(-1, Math.min(1, v / 127))), max = topSpeed(c), spin = Math.min(turnRate(c) * 0.955, 340); // a full stick turns fast, but not so fast the driver loses the robot
     const [lx, ly, rx] = [axis(p.axes[0]), axis(p.axes[1]), axis(p.axes[2])], press = p.buttons & ~this.prev; this.prev = p.buttons;
     const face = this.r.place.alliance === 'red' ? 90 : -90; // drivers stand at the left (red) or right (blue) wall
     if (typeof p.face === 'number' && this.r.holonomic) this.go(this.r.heading - p.face, lx * max, ly * max, rx * spin, ease);
@@ -51,11 +51,14 @@ export class DriverControl {
   /** Drives as the sticks say, `heading` away from where stick-up points. With the lift up, and in games whose robots are tall all the time, it speeds up, brakes and swings round only as hard as the robot can take without falling over; with anti-tip on, that is so at any lift height. Drives saved by earlier versions go without that, as they were driven. */
   private pad: Pad = idlePad();
   private go(heading: number, vx: number, vy: number, w: number, ease: boolean) {
-    const R = this.r, h = (heading * Math.PI) / 180, s = Math.sin(h), c = Math.cos(h); let f = vx * s + vy * c, r = vx * c - vy * s; if (ease && this.aid) ({ fwd: f, right: r, turn: w } = this.aid(this.pad, { fwd: f, right: r, turn: w })); if (!ease || (R.liftIn < 6 && !R.sim.game && !this.antiTip)) { this.eased = null; this.smooth = null; return driveRobot(R, f, r, w); }
-    // Ease the request itself, so keys and quick stick moves do not jerk the robot. Speeding up is gentler than slowing down.
+    const R = this.r, h = (heading * Math.PI) / 180, s = Math.sin(h), c = Math.cos(h); let f = vx * s + vy * c, r = vx * c - vy * s; if (ease && this.aid) ({ fwd: f, right: r, turn: w } = this.aid(this.pad, { fwd: f, right: r, turn: w }));     if (!ease || (R.liftIn < 6 && !R.sim.game && !this.antiTip)) { this.eased = null; this.smooth = null; return driveRobot(R, f, r, w); }
+    // A robot that cannot tip over in any direction takes the request as it is, so easing stays out of its way.
+    let tips = false; for (let k = 0; k < 8 && !tips; k++) { const a = (k * Math.PI) / 4; if (steady(R, Math.cos(a) * 1000, Math.sin(a) * 1000) < 1) tips = true; }
+    if (!tips) { this.eased = null; this.smooth = null; return driveRobot(R, f, r, w); }
+    // Ease the request itself, so a quick stick move does not jerk the robot. Speeding up is gentler than slowing down.
     const q = (this.smooth ??= { f: 0, r: 0, w: 0 }), dt = 0.01, d = Math.hypot(f - q.f, r - q.r);
-    if (d > 1e-6) { const rising = Math.hypot(f, r) > Math.hypot(q.f, q.r) && f * q.f + r * q.r >= 0, k = Math.min(1, (rising ? 1600 : 3200) * dt / d); q.f += (f - q.f) * k; q.r += (r - q.r) * k; }
-    const rise = Math.abs(w) > Math.abs(q.w) && w * q.w >= 0, step = (rise ? 7000 : 9000) * dt; q.w += Math.max(-step, Math.min(step, w - q.w)); f = q.f; r = q.r; w = q.w;
+    if (d > 1e-6) { const rising = Math.hypot(f, r) > Math.hypot(q.f, q.r) && f * q.f + r * q.r >= 0, k = Math.min(1, (rising ? 700 : 2200) * dt / d); q.f += (f - q.f) * k; q.r += (r - q.r) * k; }
+    const rise = Math.abs(w) > Math.abs(q.w) && w * q.w >= 0, step = (rise ? 2200 : 4000) * dt; q.w += Math.max(-step, Math.min(step, w - q.w)); f = q.f; r = q.r; w = q.w;
     const a = Math.cos(R.yaw), b = Math.sin(R.yaw), [x, y] = R.velocity, e = (this.eased ??= { f: (x * a + y * b) / IN, r: (x * b - y * a) / IN }), k = steady(R, (f - e.f) * IN * 100, (e.r - r) * IN * 100); e.f += (f - e.f) * k; e.r += (r - e.r) * k;
     const om = (-w * Math.PI) / 180, v = e.f * IN, swing = Math.abs(om * v) > 1 ? Math.max(0.3, steady(R, 0, om * v)) : 1; driveRobot(R, e.f, e.r, w * swing);
   }
