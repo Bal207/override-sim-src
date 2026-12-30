@@ -529,7 +529,7 @@ const TAB: Record<Screen, Tab> = { home: 'match', setup: 'match', play: 'match',
 /** For everything that asks for one of the four areas by its name. A match that is on stays on the screen. */
 function openTab(k: Tab) { go(k === 'routine' ? 'routines' : k === 'robot' ? 'robots' : k === 'code' ? 'code' : online.open && !online.on ? 'online' : shell.at === 'play' && (running() || online.on) ? 'play' : 'setup'); }
 const shell: Shell = new Shell({ change: (to, from) => {
-  if (from === 'play' && to !== 'play') { if (online.on) { leaveOnline(true); return false; /* endOnline goes on from here */ } else if (running() || count) { if (setup?.kind !== 'practice' && !confirm('Leave this match? It ends here.')) return false; void reset(); } leaveFull(); }
+  if (from === 'play' && to !== 'play') { tutorial.stop(); if (online.on) { leaveOnline(true); return false; /* endOnline goes on from here */ } else if (running() || count) { if (setup?.kind !== 'practice' && !confirm('Leave this match? It ends here.')) return false; void reset(); } leaveFull(); }
   if (to === 'code' && SITE) return false; if (to === 'online') online.open = true; else if (from === 'online' && to !== 'play' && !online.on && !net.lobby?.room && !net.lobby?.queue) { online.open = false; if (net.state !== 'off') net.quit(); } // a room or a place in the queue stays while you look at something else
   document.body.dataset.screen = to; shell.at = to; drawer(false); title.textContent = to === 'setup' ? (S.kind === 'h2h' ? 'Match' : S.kind === 'practice' ? 'Practice' : 'Skills') : TITLES[to]; scene.attract = to === 'home'; staging();
   if (to === 'home') { playing = false; home.draw(); } showTab(TAB[to]); if (to === 'play' && (view === 'plan' || view === 'build')) setView('driver'); if (to === 'online' && !online.on && net.state === 'off') openOnline(); requestAnimationFrame(() => scene.resize());
@@ -542,7 +542,7 @@ function entries(): Entry[] {
     { id: 'play', name: 'Play', run: () => { choose(ready ? (S.quick || 'duel') : 'own')(); go('setup'); } },
     G.kinds.includes('skills-driver') && { id: 'skills', name: 'Skills', run: () => { choose('skills')(); go('setup'); } },
     G.kinds.includes('practice') &&     { id: 'practice', name: 'Practice', run: () => { choose('free')(); go('setup'); } },
-    { id: 'tutorial', name: 'Tutorial', about: 'Drive, score and find your way around', run: () => tutorial.open() },
+    { id: 'tutorial', name: 'Tutorial', about: 'Learn to drive and use the controls', run: () => tutorial.start() },
     { id: 'routines', name: 'Routines', run: () => go('routines') },
     { id: 'robots', name: 'Robots', run: () => go('robots') },
     { id: 'online', name: 'Multiplayer', run: () => { openOnline(); go('online'); } },
@@ -553,7 +553,7 @@ let menu: HTMLDialogElement | null = null;
 function openMenu() {
   if (menu) return; const live = running() || !!count, held = live && !online.on && !paused; if (held) setPaused(true); if (scrub !== null) playing = false;
   menu = matchMenu(online.on ? 'Match' : live ? 'Paused' : 'Menu', [{ name: live ? 'Resume' : 'Back to the field', main: true, run: () => {} }, ...(!online.on ? [{ name: live ? 'Restart' : 'Start again', run: () => { if (paused) setPaused(false); void reset().then(ok => { if (ok) void start(); }); } }, ...(live && setup?.kind !== 'practice' ? [{ name: 'End now and score', run: () => { if (paused) setPaused(false); if (count) cancelCount(); else send({ t: 'stop' }); } }] : []), ...([0.25, 0.5, 1, 2].filter(v => v !== speed).map(v => ({ name: `Speed ${v}×`, main: false, run: () => { speed = v; send({ t: 'speed', v }); drawRun(); if (paused) setPaused(false); } })))] : []),
-    { name: 'Controls', stay: true, run: () => controls.open() }, { name: 'Tutorial', run: () => tutorial.open() }, { name: isFull() ? 'Leave full screen' : 'Full screen', stay: true, run: () => (isFull() ? leaveFull() : enterFull()) }, { name: online.on ? 'Leave the match' : 'Leave', run: () => { if (paused) setPaused(false); go(online.on ? 'online' : 'home'); } }],
+    { name: 'Controls', stay: true, run: () => controls.open() }, { name: isFull() ? 'Leave full screen' : 'Full screen', stay: true, run: () => (isFull() ? leaveFull() : enterFull()) }, { name: online.on ? 'Leave the match' : 'Leave', run: () => { if (paused) setPaused(false); go(online.on ? 'online' : 'home'); } }],
     goOn => { menu = null; if (goOn && held && paused) setPaused(false); });
 }
 document.addEventListener('fullscreenchange', () => { if (!isFull() && shell.at === 'play' && running() && !menu) openMenu(); scene.resize(); });
@@ -583,9 +583,19 @@ function act(a: MatchAct, mine: number[]) {
 /** The window for changing keys and buttons. A match on this computer waits meanwhile. */
 const controls = new ControlsPanel({ controls: () => S.controls, robot: () => (online.on && setup ? setup.robots[you()].config : myRobot(S)), view: camera, code: () => (setup && running() ? !!setup.robots[you()].code : S.control === 'code'), changed: () => { saveStore(S); overSig = ''; }, opened: () => { if (online.on || paused || !(running() || count)) return () => {}; setPaused(true); return () => { if (paused && !online.on) setPaused(false); }; }, closed: () => { if (tab !== 'code') drawPanel(); drawOver(); } });
 const tutorial = new Tutorial({
-  practice: () => { set(() => { S.kind = 'practice'; S.useRoutine = false; S.autonAi = false; S.control = 'builtin'; })(); go('play'); void reset().then(ok => { if (ok) void start(); }); },
-  setup: () => { choose('duel')(); go('setup'); }, controls: () => controls.open(), routines: () => go('routines'), robots: () => go('robots'),
+  practice: () => {
+    set(() => {
+      const G = gameOf(S.game);
+      S.kind = 'practice'; S.quick = ''; S.useRoutine = false; S.autonAi = false; S.control = 'builtin'; S.bare = true; S.alliance = 'red';
+      S.start = { ...(G.starts[0] ?? defaults().start) };
+    })();
+    go('play');
+    void reset().then(ok => { if (ok) void start(); });
+  },
+  setup: () => { choose('duel')(); go('setup'); },
+  data: on => showData(on), drawer: on => drawer(on),
 });
+el.view.append(tutorial.el);
 let askedAt = -9e9;
 /** One slip of the finger must not throw a match away. */
 function askReset() { if (running() && setup?.kind !== 'practice' && performance.now() - askedAt > 2000) { askedAt = performance.now(); flag(`Press ${padUsed || !actKey('reset') ? 'the reset button' : actKey('reset')} again to reset the match`, 'warn'); } else { askedAt = -9e9; void reset(); } }
@@ -602,7 +612,7 @@ function tick(now: number) {
   if (used) padUsed = true; if (!name) padUsed = false;
   if (replayButton && (replayButton.textContent === 'Pause') !== playing) replayButton.textContent = playing ? 'Pause' : 'Play';
   timeline.tick(dt); countDown(dt);
-  if (now - hudAt > 100) { hudAt = now; drawHud(); drawOver(); if (tab === 'robot') bots.live(); if (tab === 'routine') editor.live(); const inv = JSON.stringify(status?.loads); if (tab === 'match' && inv !== invSig && !typing()) { invSig = inv; drawPanel(); } if (tab === 'routine' && !editor.overlay.hasAttribute('hidden') && running() && !document.querySelector('.overlay:active')) { editor.draw(); const st = status?.robots[0]?.step ?? -2; if (st !== stepNow) { stepNow = st; el.panel.querySelectorAll('.step').forEach(x => x.classList.toggle('now', +(x as HTMLElement).dataset.step! === st)); } } }
+  if (now - hudAt > 100) { hudAt = now; drawHud(); drawOver(); const tr = status?.robots[you()]; tutorial.check({ live: shell.at === 'play' && setup?.kind === 'practice' && status?.phase === 'driver' && !!tr, x: tr?.x ?? 0, y: tr?.y ?? 0, heading: tr?.heading ?? 0, view: camera(), keys: S.keys, data: data.on, drawer: 'drawer' in document.body.dataset }); if (tab === 'robot') bots.live(); if (tab === 'routine') editor.live(); const inv = JSON.stringify(status?.loads); if (tab === 'match' && inv !== invSig && !typing()) { invSig = inv; drawPanel(); } if (tab === 'routine' && !editor.overlay.hasAttribute('hidden') && running() && !document.querySelector('.overlay:active')) { editor.draw(); const st = status?.robots[0]?.step ?? -2; if (st !== stepNow) { stepNow = st; el.panel.querySelectorAll('.step').forEach(x => x.classList.toggle('now', +(x as HTMLElement).dataset.step! === st)); } } }
   scene.render(dt, now); builder.render(); requestAnimationFrame(tick);
 }
 new ResizeObserver(() => { scene.resize(); overlay(); }).observe(el.view);
