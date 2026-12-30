@@ -5,7 +5,7 @@ import { GOALS, HALF, IN, type Alliance, type MatchKind } from '../src/core/fiel
 import { Match } from '../src/core/match.ts';
 import { newMech } from '../src/core/mechs.ts';
 import { DEFAULT_ROBOT, driveGroups, type RobotConfig } from '../src/core/robot.ts';
-import { PRESETS } from '../src/core/presets.ts';
+import { PRESETS } from './mech-robots.ts';
 import { Sim } from '../src/core/sim.ts';
 const mj = await load(), open: Sim[] = []; afterEach(() => { for (const s of open.splice(0)) s.dispose(); });
 const RAD = Math.PI / 180, tank = (): RobotConfig => { const c = structuredClone(DEFAULT_ROBOT); c.drive.preset = 'tank4'; c.drive.groups = driveGroups('tank4'); return c; };

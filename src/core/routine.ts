@@ -4,14 +4,16 @@ import type { RobotSim } from './sim.ts';
 import { limitsOf, planPath, sample, voltTorque, type Limits, type Node, type Timed, type XY } from './path.ts';
 import { SwingPlan } from './swing.ts';
 import { DRIFT_SLIP, Drifter, driftModel, driftProblem } from './drift.ts';
-import { MECHS, clampy, edgeOf, holdPoint, mechBox, mechsOf, rollers, sideOf, sideYaw, usesMotor, usesPiston, type Mechanism } from './mechs.ts';
+import { MECHS, PLUGINS, aligner, clampy, edgeOf, holdPoint, mechBox, mechsOf, rollers, sideOf, sideYaw, usesMotor, usesPiston, type Mechanism } from './mechs.ts';
 import { outDeg } from './mechsim.ts';
 import type { Reading } from './sensors.ts';
 import { LONGEST, active as actives, changeOf, course as follow, follows, groupAt, idle, isHead, unlink, unroll as writeOut, under, type Unrolled } from './blocks.ts';
 import { share, usersOf, type Shared } from './knobs.ts';
 import { JOIN, WITHIN, condProblem, isMany, leaves, colourOf, holds, isRef, needsDrive, readsOf, sayCond, sensorAt, turnCond, valueOf, type Cond, type SensorRef, type Senses } from './conds.ts';
 import { mountOrigin } from './parts.ts';
-import { CLAW_LEAST, CLAW_WIDE, clawTurn, groupFree, hasClaw, holonomic, liftKin, outline, ratedRpm, ratioOf, SENSORS, speedAlong, wheels as wheelsOf, type MotorDef, type RobotConfig, type Sensor } from './robot.ts';
+import { MIRRORED, STEPS } from '../games/registry.ts';
+import type { GameId, GameStep } from '../games/game.ts';
+import { CLAW_LEAST, CLAW_WIDE, RATCHET_TURN, clawAir, clawTurn, groupFree, hasClaw, holonomic, liftKin, outline, ratedRpm, ratioOf, SENSORS, speedAlong, wheels as wheelsOf, type MotorDef, type RobotConfig, type Sensor } from './robot.ts';
 
 type Action =
   /** `dir` matters to drives that cannot strafe; without it the runner picks the shorter way. `wait: false` starts the drive and goes straight on to the next steps. The next drive or turn still waits for it. */
@@ -19,7 +21,7 @@ type Action =
   /** `at` turns to face a point instead, with its back when `tail`. `way` forces the direction. `swing` keeps the wheels of that side still, for drives that cannot strafe. */
   | { t: 'turn'; heading: number; at?: XY; tail?: boolean; way?: 'left' | 'right'; swing?: 'left' | 'right'; speed?: number; timeout?: number }
   /** Drives a smooth curve through `points` to x, y. 'pursuit' steers at a point `look` inches ahead on the curve. 'profile' times the whole curve first (2D motion profiling) and tracks where the robot should be at each moment, with at most `accel` in/s². 'drift' slides a tank through the curve, nose up to `slip` degrees into the turn (drift.ts). 'swing' drifts from pose to pose with the nose free on the way, so it can back off, spin while it slides and arrive nose first (swing.ts); `leave` and `arrive` are the inches it goes straight at each end. */
-  | { t: 'path'; mode: 'pursuit' | 'profile' | 'drift' | 'swing'; slip?: number; spin?: 'left' | 'right'; leave?: number; arrive?: number; /** a swing keeps strictly to its straight parts */ firm?: boolean; points: XY[]; x: number; y: number; heading?: number; speed?: number; accel?: number; look?: number; dir?: 'forward' | 'back'; wait?: boolean; timeout?: number; slow?: Slow; marks?: Mark[] }
+  | { t: 'path'; mode: 'pursuit' | 'profile' | 'drift' | 'swing'; slip?: number; spin?: 'left' | 'right'; leave?: number; arrive?: number; /** a swing keeps strictly to its straight parts */ firm?: boolean; /** where a swing was planned from. The robot follows that plan from wherever it stands nearby, and plans anew only when it is far off */ from?: XY & { heading: number }; /** inches a swing ends beside its plan, for wheels that slip the same way each time */ nudge?: XY; points: XY[]; x: number; y: number; heading?: number; speed?: number; accel?: number; look?: number; dir?: 'forward' | 'back'; wait?: boolean; timeout?: number; slow?: Slow; marks?: Mark[] }
   /** Holds the next steps until a condition is true. After `timeout` seconds it carries on, or ends the routine with `stop`. Routines saved before conditions existed only have `inches`: how far the running drive has to get, with no limit of its own. */
   | { t: 'until'; inches?: number; on?: Cond; timeout?: number; stop?: boolean }
   /** Drives straight in one direction, keeping its heading, until a condition is true. `most` inches or `timeout` seconds are the end of it either way. */
@@ -46,6 +48,8 @@ type Action =
   | { t: 'roller'; power: number }
   /** Works one of the added mechanisms, by its id. 'run' turns wheels at `v` %. The others are switches, `v` 1 or 0: 'grip' closes a clamp or sends a pusher or wing out, 'turn' turns it over or back, 'spread' opens or closes an intake's sides. */
   | { t: 'mech'; id: number; act: MechAct; v: number; wait?: boolean }
+  /** something only one game has, see `StepKind` in src/games/game.ts */
+  | GameStep
   | { t: 'wait'; ms: number };
 /** The last inches of a drive at another speed. */
 export interface Slow { inches: number; speed: number }
@@ -58,7 +62,7 @@ export type MechAct = 'run' | 'grip' | 'turn' | 'spread';
 /** `off` leaves a step out of the run without deleting it. */
 export type Step = Action & { off?: boolean; note?: string; /** numbers of this step that follow a shared value: their name (knobs.ts), and the name of the value */ use?: Record<string, string> };
 /** `vars` are shared values. Steps hold the numbers themselves too, so that whoever runs a routine need not know about them. */
-export interface Routine { name: string; start: { x: number; y: number; heading: number }; steps: Step[]; vars?: Shared[] }
+export interface Routine { name: string; start: { x: number; y: number; heading: number }; steps: Step[]; vars?: Shared[]; /** the game it is for. Missing: Override */ game?: GameId }
 /** What happened to one step. Times in seconds. `off` is how far the real robot was from the point, in inches. `stray` is the farthest it got from the curve of a path. `hit` names what the chassis ran into on the way. `saw` is what a condition read when the step began and when it ended, `met` whether it was true. `skip`: an "if" left the step out. `stop`: the routine ended here. `fix`: inches the position was corrected by. */
 export interface StepLog { start: number; end: number; late?: boolean; off?: number; stray?: number; hit?: string; saw?: [number | null, number | null]; met?: boolean; skip?: boolean; stop?: boolean; fix?: number; why?: string; /** inches its position was already wrong when the drive began */ was?: number; /** when it ran each time, for a step that ran more than once */ laps?: { start: number; end: number }[] }
 /** Seconds a drive or turn may take before the routine gives up on it, as in HoloLib and LemLib. */
@@ -205,7 +209,7 @@ export class RoutineRunner {
   /** Does something that needs no waiting. */
   private quick(s: Quick) {
     if (s.t === 'lift') setLift(this.r, s.height); else if (s.t === 'wrist') setWrist(this.r, s.deg); else if (s.t === 'claw') this.r.setClaw(s.closed, s.open); else if (s.t === 'roller') { if (this.r.cfg.roller.on) this.r.command(this.r.cfg.roller.motor.port, s.power ? 'voltage' : 'brake', s.power * 120); }
-    else { const k = this.r.mechs.find(q => q.m.id === s.id); if (k && mechActs(k.m).includes(s.act)) { if (s.act === 'run') k.run(s.v); else if (s.act === 'grip') k.set(!!s.v); else if (s.act === 'spread') k.spread(!!s.v); else k.turnTo(s.v ? k.m.turned : k.m.rest); } }
+    else { const k = this.r.mechs.find(q => q.m.id === s.id); if (k && mechActs(k.m).includes(s.act)) { if (k.live) k.live.act(s.act, s.v); else if (s.act === 'run') k.run(s.v); else if (s.act === 'grip') k.set(!!s.v); else if (s.act === 'spread') k.spread(!!s.v); else k.turnTo(s.v ? k.m.turned : k.m.rest); } }
   }
   /** Does what is due on the way of the running drive, and at its end whatever is left. */
   private along(all = false) {
@@ -241,6 +245,11 @@ export class RoutineRunner {
   }
   private get pace() { return Math.hypot(this.odom.vx, this.odom.vy); }
   private *brake(face: number): Generator<void, void, void> { for (let t = 0; t < 0.4 && (t < 0.03 || this.pace > 1.5); t += 0.01) { this.roll(face, 0, face); yield; } this.stay(); }
+  /** A step that belongs to one game, for as long as it may take. */
+  private *special(s: GameStep): Generator<void, boolean, void> {
+    const k = STEPS[s.act]; if (!k) return false; const run = k.run(this.r, s, { pose: () => ({ x: this.odom.x, y: this.odom.y, heading: this.odom.heading }), drive: (f, r, t) => driveRobot(this.r, f, r, t) });
+    for (let t = 0; t < k.timeout; t += 0.01) { const q = run.next(); if (q.done) { this.stay(); return q.value; } yield; } this.stay(); return false;
+  }
   private *seek(s: Extract<Step, { t: 'seek' }>): Generator<void, boolean, void> {
     const o = this.odom, face = o.heading, dir = face + (this.r.holonomic ? { forward: 0, right: 90, back: 180, left: -90 }[s.dir] : s.dir === 'back' ? 180 : 0), a = (dir * Math.PI) / 180, x0 = o.x, y0 = o.y, most = s.most ?? SEEK, top = topSpeed(this.r.cfg) * 0.85 * (s.speed ?? SEEK_SPEED), acc = 90 * Math.min(1, this.r.cfg.drive.mu); let ok = false;
     for (let t = 0; t < (s.timeout ?? SEEK_TIMEOUT); t += 0.01) {
@@ -381,7 +390,7 @@ export class RoutineRunner {
           if (this.drive) break; // the last drive has to finish first
           const l = this.raw[this.i]!; l.start = this.time; this.settle();
           if (s.t === 'path') {
-            const c = this.r.cfg, p = planPath(c, this.odom, s.mode === 'swing' ? { ...s, clear: this.standing(s) } : s), end = p.nodes.at(-1)!; this.hold = { x: s.x, y: s.y, heading: s.heading ?? end.head, free: s.heading === undefined && !this.r.holonomic };
+            const c = this.r.cfg, p = planPath(c, this.odom, s.mode === 'swing' ? { ...s, clear: this.standing(s) } : s), end = p.nodes.at(-1)!; this.hold = { x: s.x + (s.nudge?.x ?? 0), y: s.y + (s.nudge?.y ?? 0), heading: s.heading ?? end.head, free: s.heading === undefined && !this.r.holonomic };
             this.track = { ...p, mode: s.mode === 'pursuit' ? 'pursuit' : 'profile', drift: p.drift && new Drifter(this.r, p.drift, this.odom), t: 0, at: 0, look: s.look ?? LOOK, l: limitsOf(c, s.speed, s.accel) }; this.stray = { nodes: p.nodes, at: 0, max: 0 }; this.begin(s, false);
           } else if (s.t === 'move') { this.hold = { x: s.x, y: s.y, heading: s.heading ?? this.hold.heading, free: s.heading === undefined && !this.r.holonomic, dir: s.dir }; if (!this.r.holonomic && s.heading !== undefined) { const k = straight(this.odom, s, this.grips); if (k) this.hold.line = k; } this.begin(s, !!s.through); } else { this.hold = { x: this.hold.x, y: this.hold.y, heading: s.heading, spin: true, ...(s.at || s.way || s.swing ? this.aim(s) : {}) }; if (this.hold.swing) this.cmd.w = 0; this.begin(s, false); }
         }
@@ -390,8 +399,8 @@ export class RoutineRunner {
         if (!s.on) { if (this.drive && this.drive.gone < (s.inches ?? 0)) break; } else if (!this.met(s.on)) { if (s.on.c === 'time' || el < (s.timeout ?? WAIT)) break; if (s.stop) { this.halt(); break; } late = true; }
       } else if (s.t === 'if') { if (!this.met(s.on, true)) this.pass = Math.max(0, Math.round(s.n)); }
       else if (s.t === 'fix' && s.wait === false) { if (this.drive) break; const k = { i: this.i, at: s.at, wall: s.wall, last: this.reading(s.at), sum: [0, 0, 0], n: 0 }, q = sensorAt(this.r.cfg, s.at); this.looks.push(k); if (q && this.routine.steps.slice(0, this.i).every(p => p.off || p.t === 'fix')) this.before(k, q); }
-      else if (s.t === 'seek' || s.t === 'toggle' || s.t === 'fix' || s.t === 'square') {
-        if (this.at !== this.i) { if (this.drive && (s.t !== 'fix' || this.track?.drift)) break; this.at = this.i; this.raw[this.i]!.start = this.time; this.task = s.t === 'seek' ? this.seek(s) : s.t === 'toggle' ? this.flip(s) : s.t === 'square' ? this.square(s) : this.correct(s); }
+      else if (s.t === 'seek' || s.t === 'toggle' || s.t === 'fix' || s.t === 'square' || s.t === 'game') {
+        if (this.at !== this.i) { if (this.drive && (s.t !== 'fix' || this.track?.drift)) break; this.at = this.i; this.raw[this.i]!.start = this.time; this.task = s.t === 'seek' ? this.seek(s) : s.t === 'toggle' ? this.flip(s) : s.t === 'square' ? this.square(s) : s.t === 'game' ? this.special(s) : this.correct(s); }
         const q = this.task!.next(); if (!q.done) break; this.task = null; if (!q.value) { if (s.t === 'seek' && s.stop) { this.halt(); break; } late = true; }
       }
       else if (s.t === 'lift') { setLift(this.r, s.height); if (s.wait !== false && Math.abs(this.r.liftIn - Math.min(s.height, this.r.kin.topIn)) > 0.35) { if (el < 3) break; late = true; } }
@@ -400,7 +409,8 @@ export class RoutineRunner {
       else if (s.t === 'roller') { if (this.r.cfg.roller.on) this.r.command(this.r.cfg.roller.motor.port, s.power ? 'voltage' : 'brake', s.power * 120); }
       else if (s.t === 'mech') {
         const k = this.r.mechs.find(q => q.m.id === s.id); if (k && mechActs(k.m).includes(s.act)) {
-          if (s.act === 'run') k.run(s.v); else if (s.act === 'grip') { k.set(!!s.v); if (el < 0.25 && s.wait !== false) break; } else if (s.act === 'spread') { k.spread(!!s.v); if (el < 0.25 && s.wait !== false) break; }
+          if (k.live) { k.live.act(s.act, s.v); if (s.act !== 'run' && el < 0.25 && s.wait !== false) break; }
+          else if (s.act === 'run') k.run(s.v); else if (s.act === 'grip') { k.set(!!s.v); if (el < 0.25 && s.wait !== false) break; } else if (s.act === 'spread') { k.spread(!!s.v); if (el < 0.25 && s.wait !== false) break; }
           else { const to = s.v ? k.m.turned : k.m.rest; k.turnTo(to); if (s.wait !== false && Math.abs(k.deg - to) > 5) { if (el < 2.5) break; late = true; } }
         }
       }
@@ -474,26 +484,30 @@ export class RoutineRunner {
 }
 const gears = (d: MotorDef) => ({ 100: 'red', 200: 'green', 600: 'blue' })[ratedRpm(d) as 100];
 const remark = (t: string) => t.replace(/[\r\n\\]+/g, ' ');
-export type Library = 'HoloLib' | 'LemLib' | 'RW-Template';
-export const LIBRARIES: Library[] = ['HoloLib', 'LemLib', 'RW-Template'];
+export type Library = 'HoloLib' | 'LemLib' | 'RW-Template' | 'EZ-Template' | 'JAR-Template';
+export const LIBRARIES: Library[] = ['HoloLib', 'LemLib', 'RW-Template', 'EZ-Template', 'JAR-Template'];
 /** The library that suits a drive: HoloLib when it can strafe, LemLib when it cannot. */
 export const usualLibrary = (c: RobotConfig): Library => (holonomic(c) ? 'HoloLib' : 'LemLib');
 /** C++ for the user's own project. */
 export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibrary(c)): string {
-  const n = (v: number) => String(+v.toFixed(2)), holo = lib === 'HoloLib', rw = lib === 'RW-Template', strafes = holonomic(c), L = c.lift, lift = L.type !== 'none' && L.motors.length > 0, fn = rt.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^(\d)/, '_$1') || 'routine', cm = c.claw.motor, holder = hasClaw(c) ? null : mechsOf(c).find(m => MECHS[m.type].holds);
-  const out = [`// "${rt.name}" exported from Override Sim for ${lib}. Origin: field centre, +y away from the audience, inches, compass degrees.`,
-    lift && `static pros::MotorGroup sim_lift({${L.motors.map(d => d.port).join(', ')}}, pros::MotorGears::${gears(L.motors[0])});`, c.wrist.on && `static pros::Motor sim_wrist(${c.wrist.motor.port}, pros::MotorGears::${gears(c.wrist.motor)});`, c.roller.on && `static pros::Motor sim_roller(${c.roller.motor.port}, pros::MotorGears::${gears(c.roller.motor)});`,
-    !hasClaw(c) ? false : c.claw.drive === 'piston' ? `static pros::adi::DigitalOut sim_claw('${c.claw.adi}', true); // starts closed to hold the preload` : `static pros::Motor sim_claw(${cm.port}, pros::MotorGears::${gears(cm)});`,
-    ...mechsOf(c).flatMap(m => mechCode(m, m === holder)), lift && 'static void wait_lift(double deg) { for (int t = 0; std::abs(sim_lift.get_position() - deg) > 15 && t < 3000; t += 10) pros::delay(10); }', c.wrist.on && 'static void wait_wrist(double deg) { for (int t = 0; std::abs(sim_wrist.get_position() - deg) > 8 && t < 2500; t += 10) pros::delay(10); }', '',
-    `void ${fn}() {`, `  ${rw ? '' : 'chassis.'}setPose(${n(rt.start.x)}, ${n(rt.start.y)}, ${n(rt.start.heading)});`, hasClaw(c) && c.claw.drive === 'motor' && '  sim_claw.move_voltage(8000); // hold the preload'].filter((x): x is string => typeof x === 'string');
+  const n = (v: number) => String(+v.toFixed(2)), holo = lib === 'HoloLib', rw = lib === 'RW-Template', ez = lib === 'EZ-Template', jar = lib === 'JAR-Template', strafes = holonomic(c), L = c.lift, lift = L.type !== 'none' && L.motors.length > 0, fn = rt.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^(\d)/, '_$1') || 'routine', cm = c.claw.motor, holder = hasClaw(c) ? null : mechsOf(c).find(m => MECHS[m.type].holds);
+  /** EZ-Template takes speeds as whole numbers from 1 to 127, so a shared value goes through this instead. */
+  const ezSpd = (sp: string) => (/^\d+(\.\d+)?$/.test(sp) ? String(Math.max(1, Math.round(+sp))) : (tops.some(t => t.startsWith('static int sim_spd')) || tops.push('static int sim_spd(double v) { return v < 1 ? 1 : v > 127 ? 127 : (int)v; }'), `sim_spd(${sp})`));
+  /** JAR-Template is VEXcode, not PROS: its gear cartridges are named by ratio. */
+  const cart = (d: MotorDef) => ({ red: 'ratio36_1', green: 'ratio18_1', blue: 'ratio6_1' })[gears(d) as 'red'] ?? 'ratio6_1';
+  const out = [jar && '#include <cmath>', `// "${rt.name}" exported from BSIM for ${lib}. Origin: field centre, +y away from the audience, inches, compass degrees.`,
+    lift && (jar ? `static motor ${L.motors.map((d, i) => `sim_lift_${i + 1}(${d.port}, ${cart(d)})`).join(', ')}; static motor_group sim_lift(${L.motors.map((_, i) => `sim_lift_${i + 1}`).join(', ')}); // check the ports and cartridges` : `static pros::MotorGroup sim_lift({${L.motors.map(d => d.port).join(', ')}}, pros::MotorGears::${gears(L.motors[0])});`), c.wrist.on && (jar ? `static motor sim_wrist(${c.wrist.motor.port}, ${cart(c.wrist.motor)}); // check the port and cartridge` : `static pros::Motor sim_wrist(${c.wrist.motor.port}, pros::MotorGears::${gears(c.wrist.motor)});`), c.roller.on && (jar ? `static motor sim_roller(${c.roller.motor.port}, ${cart(c.roller.motor)}); // check the port and cartridge` : `static pros::Motor sim_roller(${c.roller.motor.port}, pros::MotorGears::${gears(c.roller.motor)});`),
+    !hasClaw(c) ? false : clawAir(c) ? (jar ? `static digital_out sim_claw(Brain.ThreeWirePort.${c.claw.adi}); // put the claw on this 3-wire port` : `static pros::adi::DigitalOut sim_claw('${c.claw.adi}', true); // starts closed to hold the preload`) : (jar ? `static motor sim_claw(${cm.port}, ${cart(cm)}); // check the port and cartridge` : `static pros::Motor sim_claw(${cm.port}, pros::MotorGears::${gears(cm)});`),
+    ...mechsOf(c).flatMap(m => (jar ? [] : mechCode(m, m === holder))), lift && (jar ? `static void wait_lift(double deg) { for (int t = 0; std::abs(sim_lift.position(degrees) - deg) > 15 && t < 3000; t += 10) task::sleep(10); }` : 'static void wait_lift(double deg) { for (int t = 0; std::abs(sim_lift.get_position() - deg) > 15 && t < 3000; t += 10) pros::delay(10); }'), c.wrist.on && (jar ? `static void wait_wrist(double deg) { for (int t = 0; std::abs(sim_wrist.position(degrees) - deg) > 8 && t < 2500; t += 10) task::sleep(10); }` : 'static void wait_wrist(double deg) { for (int t = 0; std::abs(sim_wrist.get_position() - deg) > 8 && t < 2500; t += 10) pros::delay(10); }'), '',
+    `void ${fn}() {`, ...(jar ? [`  chassis.set_coordinates(${n(rt.start.x)}, ${n(rt.start.y)}, ${n(rt.start.heading)});`, hasClaw(c) && c.claw.drive === 'motor' && '  sim_claw.spin(fwd, 8, volt); // hold the preload', hasClaw(c) && clawAir(c) && '  sim_claw.set(true); // hold the preload'] : ez ? [`  chassis.odom_xyt_set(${n(rt.start.x)}, ${n(rt.start.y)}, ${n(rt.start.heading)});`, `  chassis.drive_angle_set(${n(rt.start.heading)}); // turns and odometry now count from the field, as here`] : [`  ${rw ? '' : 'chassis.'}setPose(${n(rt.start.x)}, ${n(rt.start.y)}, ${n(rt.start.heading)});`, hasClaw(c) && c.claw.drive === 'motor' && '  sim_claw.move_voltage(8000); // hold the preload'])].filter((x): x is string => typeof x === 'string');
   const S = rt.steps, flat = unroll(rt).steps, tops: string[] = [], shared = new Map((rt.vars ?? []).map(v => [v.name, `${v.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^(\d)/, '_$1')}_value`])); let profiles = 0;
   /** A number of a step in C++: the shared value it follows by name, or as it is. `k`: what the library wants instead of 100%. */
   const val = (s: Step, key: string, raw: number, k = 0) => { const id = shared.get(s.use?.[key] ?? ''), v = rt.vars?.find(q => q.name === s.use?.[key]); return !id || !v || Math.abs(v.value * (k ? 0.01 : 1) - raw) > 1e-6 ? n(k ? k * raw : raw) : k ? `${k} * ${id} / 100` : id; };
-  let h = rt.start.heading, px = rt.start.x, py = rt.start.y, busy = false, sliding = false; const drifts = !driftProblem(c) ? flat.filter(s => s.t === 'path' && s.mode === 'drift' && !s.off) : [], builds: string[] = [], shown: Record<Quadrant, Color> = { W: 'Y', S: 'Y', E: 'Y', N: 'Y' };
+  let h = rt.start.heading, px = rt.start.x, py = rt.start.y, busy = false, sliding = false; const drifts = !driftProblem(c) && !jar ? flat.filter(s => s.t === 'path' && s.mode === 'drift' && !s.off) : [], builds: string[] = [], shown: Record<Quadrant, Color> = { W: 'Y', S: 'Y', E: 'Y', N: 'Y' };
   /** Hands the position back once a drift has ended. */
-  const settle = () => { if (sliding) out.push('  drifter.waitUntilDone();', rw ? '  { const auto at = drifter.getPose(); setPose(at.x, at.y, at.heading); }' : '  { const auto at = drifter.getPose(); chassis.setPose(at.x, at.y, at.heading); }'); if (sliding) busy = false; sliding = false; };
+  const settle = () => { if (sliding) out.push('  drifter.waitUntilDone();', rw ? '  { const auto at = drifter.getPose(); setPose(at.x, at.y, at.heading); }' : ez ? '  { const auto at = drifter.getPose(); chassis.odom_xyt_set(at.x, at.y, at.heading); chassis.drive_angle_set(at.heading); }' : '  { const auto at = drifter.getPose(); chassis.setPose(at.x, at.y, at.heading); }'); if (sliding) busy = false; sliding = false; };
   const tail = (o: (string | false | undefined)[]) => o.filter(Boolean).join(', ');
-  const X = new CodeBits(c, lib, flat.some(s => (s.t === 'until' || s.t === 'if') && !s.off && !!s.on && leaves(s.on).some(k => k.c === 'driven')));
+  const X = new CodeBits(c, lib, !jar && flat.some(s => (s.t === 'until' || s.t === 'if') && !s.off && !!s.on && leaves(s.on).some(k => k.c === 'driven')));
   /** Waits for a drive that still runs. */ const wait = () => { settle(); if (busy) out.push(rw ? '  waitForMotion();' : '  chassis.waitUntilDone();'); busy = false; };
   /** The lines that something writes, taken out again. */ const grab = (f: () => void) => { const at = out.length; f(); return out.splice(at); }, deeper = (l: string[]) => l.map(x => x.split('\n').map(q => (q ? `  ${q}` : q)).join('\n'));
   const funcs = new Map<string, string[]>(), called = new Set(S.flatMap(s => (s.t === 'call' && !s.off ? [s.name] : [])));
@@ -502,14 +516,15 @@ export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibr
     for (let j = a; j < b; j++) {
       const s = S[j], m = Math.min(under(S, j), b - 1 - j), inside = (d = depth) => part(j + 1, j + 1 + m, how, open, d), note = () => { if (s.note) out.push(`  // ${remark(s.note)}`); };
       if (s.t === 'if' && !s.off) {
-        const q = how(s) as typeof s; note(); if (sliding) wait(); const was = { h, px, py }, always = needsDrive(q.on) && !busy, e = S[j + 1 + m], other = e?.t === 'else' && j + 1 + m < b ? e : null, going = busy; out.push(always ? '  {' : `  if (${X.cond(q.on, [px, py], busy)}) {`, ...deeper(grab(() => { inside(); wait(); }))); j += m;
+        const q = how(s) as typeof s; note(); if (sliding) wait(); const was = { h, px, py }, always = jar ? !!q.on : needsDrive(q.on) && !busy, e = S[j + 1 + m], other = e?.t === 'else' && j + 1 + m < b ? e : null, going = busy; if (jar && q.on) out.push('  // JAR-Template is VEXcode and cannot test this condition, so the steps below run always'); out.push(always ? '  {' : `  if (${X.cond(q.on, [px, py], busy)}) {`, ...deeper(grab(() => { inside(); wait(); }))); j += m;
         if (other) { j++; const k = Math.min(under(S, j), b - 1 - j), then = { h, px, py }; if (!other.off && !always) { ({ h, px, py } = was); busy = going; out.push('  } else {', ...deeper(grab(() => { part(j + 1, j + 1 + k, how, open, depth); wait(); }))); ({ h, px, py } = then); } j += k; }
         busy = going; out.push('  }');
       } else if (s.t === 'if') { inside(); j += m; const e = S[j + 1]; if (e?.t === 'else' && j + 1 < b) j += 1 + under(S, j + 1); }
       else if (s.t === 'else') j += m;
       else if (s.t === 'repeat') {
         if (s.off) { inside(); j += m; continue; } note(); const i = 'ijkmpq'[depth] ?? `i${depth}`, q = how(s) as typeof s, laps: { text: string; on: string }[] = [], times = Math.min(s.times, Math.max(1, Math.floor(LONGEST / Math.max(1, m))));
-        for (let k = 0; k < times; k++) { if (sliding && q.on) wait(); const on = q.on ? X.cond(q.on, [px, py], busy) : ''; laps.push({ on, text: grab(() => { inside(depth + 1); if (q.on) wait(); }).join('\n') }); }
+        if (jar && q.on) out.push('  // JAR-Template is VEXcode and cannot test this condition, so every pass runs');
+        for (let k = 0; k < times; k++) { if (sliding && q.on) wait(); const on = q.on && !jar ? X.cond(q.on, [px, py], busy) : ''; laps.push({ on, text: grab(() => { inside(depth + 1); if (q.on && !jar) wait(); }).join('\n') }); }
         for (let k = 0; k < laps.length;) { let to = k + 1; while (to < laps.length && laps[to].text === laps[k].text && laps[to].on === laps[k].on) to++; const lines = laps[k].text.split('\n'), { on } = laps[k]; if (to - k > 1) out.push(`  for (int ${i} = 0; ${i} < ${to - k}${on && ` && !(${on})`}; ${i}++) {`, ...deeper(lines), '  }'); else if (on) out.push(`  if (!(${on})) {`, ...deeper(lines), '  }'); else out.push(...(laps.length > 1 ? [`  // pass ${k + 1}`] : []), ...lines); k = to; } j += m; // passes that come out the same become one loop
       } else if (s.t === 'group' || s.t === 'call') {
         const g = s.t === 'group' ? j : groupAt(S, s.name); if (s.t === 'group') j += m; if (s.off || g < 0 || open.includes(s.name)) continue; const own = s.t === 'call' ? changeOf(s, mirrorStep) : (q: Step) => q, name = `${fn}_${s.name.replace(/[^A-Za-z0-9]+/g, '_')}`; note();
@@ -520,10 +535,11 @@ export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibr
   }; part(0, S.length, q => q, [], 0);
   /** What a drive does on its way. `at` is in inches from where the last call began. */
   function during(marks: { at: number; do: Quick }[]): string[] {
-    const l2: string[] = []; let was = 0; for (const m of marks) { const l = grab(() => emit({ ...m.do, wait: false } as Step)).filter(x => !/^\s*pros::delay\(\d+\);$/.test(x)); if (!l.length) continue; if (m.at > 0.5 && m.at - was > 0.05) l2.push(rw ? `  waitUntilTraveled(${n(m.at)});` : sliding ? `  drifter.waitUntil(${n(m.at)});` : `  chassis.waitUntil(${n(m.at)});`); was = Math.max(was, m.at); l2.push(...l); } return l2;
+    const l2: string[] = []; let was = 0; for (const m of marks) { const l = grab(() => emit({ ...m.do, wait: false } as Step)).filter(x => !/^\s*(?:pros::delay|task::sleep)\(\d+\);$/.test(x)); if (!l.length) continue; if (m.at > 0.5 && m.at - was > 0.05 && (rw || sliding || !(ez || jar))) l2.push(rw ? `  waitUntilTraveled(${n(m.at)});` : sliding ? `  drifter.waitUntil(${n(m.at)});` : `  chassis.waitUntil(${n(m.at)});`); was = Math.max(was, m.at); l2.push(...l); } return l2;
   }
   function emit(s: Step): void {
     if (s.off) return; if (s.note) out.push(`  // ${remark(s.note)}`);
+    if (jar && (s.t === 'until' || s.t === 'seek' || s.t === 'toggle' || s.t === 'square' || s.t === 'fix' || s.t === 'mech')) { out.push(`  // BSIM: ${remark(say(s, c))} — JAR-Template is VEXcode, not PROS, so add this step by hand`); return; } // these need PROS sensors and motor calls
     if (s.t === 'move' && s.slow) { // no library slows down for the last part, so it goes out as two drives
       const { slow, note: _, marks = [], ...q } = s, D = Math.hypot(s.x - px, s.y - py), a = ((s.heading ?? 0) * Math.PI) / 180, first = D - slow.inches, back = !strafes && s.heading !== undefined && (s.dir ? s.dir === 'back' : (s.x - px) * Math.sin(a) + (s.y - py) * Math.cos(a) < 0); if (first < 2) return emit({ ...q, marks, speed: slow.speed });
       const [ux, uy] = strafes || s.heading === undefined ? [(s.x - px) / D, (s.y - py) / D] : [Math.sin(a) * (back ? -1 : 1), Math.cos(a) * (back ? -1 : 1)], at = marks.map(m => ({ ...m, at: (m.at / 100) * D })), { wait: __, ...lead } = q;
@@ -539,6 +555,17 @@ export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibr
         const end = `${ms}, ${!s.through}${slow ? `, ${pace(12)}` : ''}`, call = strafes ? `strafeToPose(${X0}, ${Y0}, ${H0}, ${end});` : free ? `moveToPoint(${X0}, ${Y0}, ${back ? -1 : 1}, ${end});` : `boomerang(${X0}, ${Y0}, ${back ? -1 : 1}, ${H0}, 0.5, ${end});`;
         if (busy) out.push('  waitForMotion();'); out.push(s.wait === false || s.marks?.length ? `  runAsync([]{ ${call} });` : `  ${call}`); if (s.marks?.length) { beside(len, s.wait !== false); if (s.wait !== false) out.push('  waitForMotion();'); } if (free && !strafes && !line) h = back ? to + 180 : to; if (face) out.push(`  turnToAngle(${n(h)}, 2000);`); px = s.x; py = s.y; busy = s.wait === false; return;
       }
+      if (jar) { // every JAR-Template motion blocks, and it drives forward to the point
+        if (back) out.push('  // JAR-Template cannot back up; it drives forward to the point.');
+        out.push(strafes ? `  chassis.holonomic_drive_to_pose(${X0}, ${Y0}${free ? '' : `, ${H0}`});` : free ? `  chassis.drive_to_point(${X0}, ${Y0});` : `  chassis.drive_to_pose(${X0}, ${Y0}, ${H0});`);
+        if (s.marks?.length) { out.push('  // JAR-Template motions block, so the things on the way run after the drive.'); out.push(...during(marks(len))); }
+        if (free && !strafes && !line) h = to; if (face) out.push(`  chassis.turn_to_angle(${n(h)});`); px = s.x; py = s.y; return;
+      }
+      if (ez) { // EZ-Template motions do not block until chassis.pid_wait()
+        out.push(`  chassis.pid_odom_set({{${X0}, ${Y0}${free ? '' : `, ${H0}`}}, ${back ? 'ez::rev' : 'ez::fwd'}, ${ezSpd(pace(127))}});`, '  chassis.pid_wait();');
+        if (s.marks?.length) { out.push('  // EZ-Template motions block, so the things on the way run after the drive.'); out.push(...during(marks(len))); }
+        if (free && !line) h = back ? to + 180 : to; if (face) out.push(`  chassis.pid_turn_set(${n(h)}, 127);`, '  chassis.pid_wait();'); px = s.x; py = s.y; return;
+      }
       if (holo) out.push(`  chassis.moveToPose(${X0}, ${Y0}, ${H0}, {${tail([slow && `.maxTranslationSpeed = ${pace(127)}`, pass, !!s.timeout && `.timeout = ${ms}`])}});`);
       else { const o = tail([back && '.forwards = false', slow && `.maxSpeed = ${pace(127)}`, pass]); out.push(free ? `  chassis.moveToPoint(${X0}, ${Y0}, ${ms}, {${o}});` : `  chassis.moveToPose(${X0}, ${Y0}, ${H0}, ${ms}, {${o}});`); if (free && !line) h = back ? to + 180 : to; }
       px = s.x; py = s.y; busy = s.wait === false; beside(len, !busy); if (!busy) out.push('  chassis.waitUntilDone();'); if (face) out.push(`  chassis.turnToHeading(${n(h)}, 2000);`, '  chassis.waitUntilDone();');
@@ -547,8 +574,8 @@ export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibr
         const k = s.speed ?? 1, name = `${fn}_drift${builds.length + 1}`, end = planPath(c, { x: px, y: py, heading: h }, s).nodes.at(-1)!;
         builds.push(`  ${name}.build({${[{ x: px, y: py }, ...s.points, { x: s.x, y: s.y }].map(p => `{${n(p.x)}, ${n(p.y)}}`).join(', ')}}, drift_robot, {.maxSpeed = ${n(55 * k)}, .maxAccel = ${n(Math.min(110, s.accel ?? 110))}, .cornering = ${n(80 * k * k)}, .maxSlip = ${n(s.slip ?? DRIFT_SLIP)}});`);
         if (busy) out.push(rw ? '  waitForMotion();' : '  chassis.waitUntilDone();');
-        out.push(rw ? `  drifter.setPose(${n(px)}, ${n(py)}, ${n(h)});` : `  { const auto at = chassis.getPose(); drifter.setPose(at.x, at.y, at.theta); }`, `  drifter.follow(${name});`); sliding = true; busy = s.wait === false; beside(end.s, !busy); if (!busy) settle();
-        h = s.heading ?? end.head; px = s.x; py = s.y; if (s.heading !== undefined) { settle(); out.push(rw ? `  turnToAngle(${n(h)}, 2000);` : `  chassis.turnToHeading(${n(h)}, 2000);`); if (!rw) out.push('  chassis.waitUntilDone();'); }
+        out.push(rw ? `  drifter.setPose(${n(px)}, ${n(py)}, ${n(h)});` : ez ? `  drifter.setPose(chassis.odom_x_get(), chassis.odom_y_get(), chassis.odom_theta_get());` : `  { const auto at = chassis.getPose(); drifter.setPose(at.x, at.y, at.theta); }`, `  drifter.follow(${name});`); sliding = true; busy = s.wait === false && !ez; beside(end.s, !busy); if (!busy) settle();
+        h = s.heading ?? end.head; px = s.x; py = s.y; if (s.heading !== undefined) { settle(); out.push(rw ? `  turnToAngle(${n(h)}, 2000);` : ez ? `  chassis.pid_turn_set(${n(h)}, 127);` : `  chassis.turnToHeading(${n(h)}, 2000);`); if (!rw) out.push(ez ? '  chassis.pid_wait();' : '  chassis.waitUntilDone();'); }
         return;
       }
       // No library takes this curve as it is, so it goes out as a chain of points. The timed points let you run the profile with your own tracker.
@@ -556,6 +583,16 @@ export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibr
       const at = Array.from({ length: N }, (_, i) => p.nodes[Math.round(((i + 1) / N) * (p.nodes.length - 1))]), pose = (q: Timed) => n((q.head % 360 + 360) % 360);
       if (s.mode === 'swing') out.push('  // This is a swing: a drift with the nose free. The library cannot slide, so the lines below only drive the same way without it.');
       if (s.mode === 'profile' || s.mode === 'swing') { const k = Math.max(1, Math.ceil(end.t / 0.05)); tops.push(`// Motion profile: seconds, x, y, heading, in/s, deg/s clockwise. For a tracker such as RAMSETE.`, `static const double ${fn}_profile${++profiles}[][6] = {${Array.from({ length: k + 1 }, (_, i) => { const q = sample(p.nodes, (end.t * i) / k); return `{${[q.t, q.x, q.y].map(n).join(', ')}, ${pose(q)}, ${n(q.v * dir)}, ${n(q.w)}}`; }).join(', ')}};`, ''); }
+      if (ez || jar) { // EZ-Template follows a list of points with pure pursuit; JAR-Template gets the points one by one
+        const own0 = marks(end.s), note = s.mode === 'profile' || s.mode === 'swing' ? `; its timing is in ${fn}_profile${profiles}` : '', pace0 = (q: Timed) => String(Math.max(1, Math.round(127 * (s.t !== 'path' ? 1 : s.slow && end.s - q.s < s.slow.inches - 4 ? s.slow.speed : s.speed ?? 1))));
+        if (ez) { const pts = at.map((q, i) => `{{${n(q.x)}, ${n(q.y)}${i === N - 1 && face ? `, ${pose(q)}` : ''}}, ${dir < 0 ? 'ez::rev' : 'ez::fwd'}, ${pace0(q)}}`);
+          out.push(`  // the curve as ${N} points of pure pursuit${note}`, `  chassis.pid_odom_set({${pts.join(', ')}});`, '  chassis.pid_wait();');
+          if (own0.length) { out.push('  // EZ-Template motions block, so the things on the way run after the drive.'); out.push(...during(own0)); } }
+        else { out.push(`  // the curve as ${N} points${note}`);
+          for (let i = 0; i < N; i++) { const q = at[i], last = i === N - 1; out.push(`  chassis.${strafes ? `holonomic_drive_to_pose(${n(q.x)}, ${n(q.y)}${last && face ? `, ${pose(q)}` : ''});` : last && face ? `drive_to_pose(${n(q.x)}, ${n(q.y)}, ${pose(q)});` : `drive_to_point(${n(q.x)}, ${n(q.y)});`}`); }
+          if (own0.length) { out.push('  // JAR-Template motions block, so the things on the way run after the drive.'); out.push(...during(own0)); } }
+        h = end.head; px = s.x; py = s.y; return;
+      }
       const own = marks(end.s); let done = 0; const calls = at.flatMap((q, i) => { const from = i ? at[i - 1].s : 0, here = own.slice(done).filter(m => m.at <= q.s + 1e-6 || i === N - 1).map(m => ({ ...m, at: rw ? 0 : m.at - from })); done += here.length; return [point(q, i), ...during(here).map(x => x.slice(2))]; });
       function point(q: Timed, i: number) { const last = i === N - 1, speed = s.t !== 'path' ? 1 : s.slow && end.s - q.s < s.slow.inches - 4 ? s.slow.speed : s.speed ?? 1, slow = speed < 1, x = `${n(q.x)}, ${n(q.y)}`;
         if (rw) { const e = `${ms}, ${last}${slow ? `, ${n(12 * speed)}` : ''}`; return strafes ? `strafeToPose(${x}, ${pose(q)}, ${e});` : last && face ? `boomerang(${x}, ${dir}, ${pose(q)}, 0.5, ${e});` : `moveToPoint(${x}, ${dir}, ${e});`; }
@@ -566,9 +603,12 @@ export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibr
       h = end.head; px = s.x; py = s.y; busy = s.wait === false; if (!busy && !rw) out.push('  chassis.waitUntilDone();');
     } else if (s.t === 'turn') {
       const to = s.at ? (((Math.atan2(s.at.x - px, s.at.y - py) * 180) / Math.PI + (s.tail ? 180 : 0)) % 360 + 360) % 360 : s.heading, by = wrap(to - h), slow = !!s.speed && s.speed < 1, H1 = s.at ? n(to) : val(s, 'heading', s.heading), ms = Math.round((s.timeout ?? 2) * 1000), fast = val(s, 'speed', s.speed ?? 1, rw ? 12 : 127), long = !!s.way && Math.abs(by) > 2 && by > 0 !== (s.way === 'right'), swing = strafes ? undefined : s.swing;
-      if (busy && (rw || swing || s.at || s.way)) out.push(rw ? '  waitForMotion();' : '  chassis.waitUntilDone();'); busy = false; if (swing && lib !== 'LemLib') out.push('  // This is a swing: one side stands still. The line below turns on the spot instead.');
-      const go = (deg: string) => out.push(...(rw ? [`  turnToAngle(${deg}, ${ms}${slow ? `, true, ${fast}` : ''});`] : [holo ? `  chassis.turnToHeading(${deg}${s.timeout ? `, {.timeout = ${ms}}` : ''});` : `  chassis.turnToHeading(${deg}, ${ms}${slow ? `, {.maxSpeed = ${fast}}` : ''});`, '  chassis.waitUntilDone();']));
-      if (lib === 'LemLib' && (s.at || s.way || swing)) { const o = tail([s.at && !swing && s.tail && '.forwards = false', s.way && `.direction = lemlib::AngularDirection::${s.way === 'right' ? 'CW_CLOCKWISE' : 'CCW_COUNTERCLOCKWISE'}`, slow && `.maxSpeed = ${fast}`]); out.push(swing ? `  chassis.swingToHeading(${H1}, lemlib::DriveSide::${swing.toUpperCase()}, ${ms}, {${o}});` : s.at ? `  chassis.turnToPoint(${val(s, 'at.x', s.at.x)}, ${val(s, 'at.y', s.at.y)}, ${ms}, {${o}});` : `  chassis.turnToHeading(${H1}, ${ms}, {${o}});`, '  chassis.waitUntilDone();'); }
+      if (busy && (rw || swing || s.at || s.way)) out.push(rw ? '  waitForMotion();' : '  chassis.waitUntilDone();'); busy = false; if (swing && lib !== 'LemLib' && !ez && !jar) out.push('  // This is a swing: one side stands still. The line below turns on the spot instead.');
+      const go = (deg: string) => out.push(...(rw ? [`  turnToAngle(${deg}, ${ms}${slow ? `, true, ${fast}` : ''});`] : jar ? [`  chassis.turn_to_angle(${deg});`] : [holo ? `  chassis.turnToHeading(${deg}${s.timeout ? `, {.timeout = ${ms}}` : ''});` : `  chassis.turnToHeading(${deg}, ${ms}${slow ? `, {.maxSpeed = ${fast}}` : ''});`, '  chassis.waitUntilDone();']));
+      if (ez) { const es = ezSpd(fast), beh = s.way ? `, ez::${s.way === 'right' ? 'cw' : 'ccw'}` : ''; // EZ-Template can pick the way round itself
+        out.push(...(s.at ? [`  chassis.pid_turn_set({${val(s, 'at.x', s.at.x)}, ${val(s, 'at.y', s.at.y)}}, ${s.tail ? 'ez::rev' : 'ez::fwd'}, ${es}${beh});`] : swing ? [`  chassis.pid_swing_set(ez::${swing === 'left' ? 'LEFT' : 'RIGHT'}_SWING, ${H1}, ${es}${beh});`] : [`  chassis.pid_turn_set(${H1}, ${es}${beh});`]), '  chassis.pid_wait();'); }
+      else if (jar) { if (s.at) out.push(`  chassis.turn_to_point(${val(s, 'at.x', s.at.x)}, ${val(s, 'at.y', s.at.y)}${s.tail ? ', 180' : ''});`); else if (swing) out.push(`  chassis.${swing}_swing_to_angle(${H1});`); else { if (long) { const total = 360 - Math.abs(by), k = Math.ceil(total / 150), sign = s.way === 'right' ? 1 : -1; for (let i = 1; i < k; i++) go(n((((h + (sign * total * i) / k) % 360) + 360) % 360)); } go(H1); } } // these always take the shorter way, so the long one goes in parts
+      else if (lib === 'LemLib' && (s.at || s.way || swing)) { const o = tail([s.at && !swing && s.tail && '.forwards = false', s.way && `.direction = lemlib::AngularDirection::${s.way === 'right' ? 'CW_CLOCKWISE' : 'CCW_COUNTERCLOCKWISE'}`, slow && `.maxSpeed = ${fast}`]); out.push(swing ? `  chassis.swingToHeading(${H1}, lemlib::DriveSide::${swing.toUpperCase()}, ${ms}, {${o}});` : s.at ? `  chassis.turnToPoint(${val(s, 'at.x', s.at.x)}, ${val(s, 'at.y', s.at.y)}, ${ms}, {${o}});` : `  chassis.turnToHeading(${H1}, ${ms}, {${o}});`, '  chassis.waitUntilDone();'); }
       else { if (long) { const total = 360 - Math.abs(by), k = Math.ceil(total / 150), sign = s.way === 'right' ? 1 : -1; for (let i = 1; i < k; i++) go(n((((h + (sign * total * i) / k) % 360) + 360) % 360)); } go(H1); } // these always take the shorter way, so the long one goes in parts
       if (swing) { const half = limitsOf(c).half * (swing === 'left' ? 1 : -1), a = (h * Math.PI) / 180, b = (to * Math.PI) / 180; px += half * (Math.cos(b) - Math.cos(a)); py -= half * (Math.sin(b) - Math.sin(a)); } h = to;
     }
@@ -588,13 +628,14 @@ export function exportCode(rt: Routine, c: RobotConfig, lib: Library = usualLibr
     } else if (s.t === 'fix') {
       const k = sensorAt(c, s.at); if (!k) return; if (sliding) wait(); out.push(...X.fix(k, s.wall ?? 'W'));
     } else if (s.t === 'until') { if (busy) out.push(sliding ? `  drifter.waitUntil(${n(s.inches ?? 0)});` : rw ? `  waitUntilTraveled(${n(s.inches ?? 0)});` : `  chassis.waitUntil(${n(s.inches ?? 0)});`); }
-    else if (s.t === 'lift') { if (!lift) return; const d = n(liftDeg(c, s.height)); out.push(`  sim_lift.move_absolute(${d}, ${ratedRpm(L.motors[0])}); // ${n(s.height)} in`); if (s.wait !== false) out.push(`  wait_lift(${d});`); }
-    else if (s.t === 'wrist') { if (!c.wrist.on) return; const d = n(s.deg / c.wrist.ratio); out.push(`  sim_wrist.move_absolute(${d}, ${ratedRpm(c.wrist.motor)}); // ${n(s.deg)} deg`); if (s.wait !== false) out.push(`  wait_wrist(${d});`); }
-    else if (s.t === 'mech') out.push(...mechCall(c, s));
+    else if (s.t === 'lift') { if (!lift) return; const d = n(liftDeg(c, s.height)); out.push(jar ? `  sim_lift.spinToPosition(${d}, degrees, ${ratedRpm(L.motors[0])}, rpm); // ${n(s.height)} in` : `  sim_lift.move_absolute(${d}, ${ratedRpm(L.motors[0])}); // ${n(s.height)} in`); if (s.wait !== false) out.push(`  wait_lift(${d});`); }
+    else if (s.t === 'wrist') { if (!c.wrist.on) return; const d = n(s.deg / c.wrist.ratio); out.push(jar ? `  sim_wrist.spinToPosition(${d}, degrees, ${ratedRpm(c.wrist.motor)}, rpm); // ${n(s.deg)} deg` : `  sim_wrist.move_absolute(${d}, ${ratedRpm(c.wrist.motor)}); // ${n(s.deg)} deg`); if (s.wait !== false) out.push(`  wait_wrist(${d});`); }
+    else if (s.t === 'mech') out.push(...(PLUGINS[mechsOf(c).find(q => q.id === s.id)?.type ?? '']?.code?.(c, s) ?? mechCall(c, s)));
+    else if (s.t === 'game') out.push(`  // ${say(s, c)}: add the code of your own robot here`);
     else if (s.t === 'claw' && !hasClaw(c)) return;
-    else if (s.t === 'claw') out.push(c.claw.drive === 'piston' ? `  sim_claw.set_value(${s.closed}); // ${s.closed ? 'close' : 'open'}` : !s.closed && s.open !== undefined ? `  sim_claw.move_absolute(${n(clawTurn(s.open))}, ${c.claw.motor.cartridge}); // open to ${s.open} in; the motor counts from wide open` : `  sim_claw.move_voltage(${s.closed ? 8000 : -6000}); // ${s.closed ? 'close' : 'open'}`, '  pros::delay(250);');
-    else if (s.t === 'roller') { if (c.roller.on) out.push(s.power ? `  sim_roller.move_voltage(${n(s.power * 120)});` : '  sim_roller.brake();'); }
-    else if (s.t === 'wait') out.push(`  pros::delay(${val(s, 'ms', s.ms)});`);
+    else if (s.t === 'claw') out.push(clawAir(c) ? `  sim_claw.set${jar ? '' : '_value'}(${s.closed}); // ${s.closed ? 'close' : 'open'}` : c.claw.drive === 'ratchet' ? `  sim_claw.${jar ? `spinFor(${s.closed ? 'fwd' : 'reverse'}, ${RATCHET_TURN}, degrees, ${ratedRpm(c.claw.motor)}, rpm)` : `move_relative(${s.closed ? RATCHET_TURN : -RATCHET_TURN}, ${ratedRpm(c.claw.motor)})`}; // ${s.closed ? 'let the rubber bands close it' : 'open through the ratchet'}` : !s.closed && s.open !== undefined ? `  sim_claw.${jar ? `spinToPosition(${n(clawTurn(s.open))}, degrees, ${c.claw.motor.cartridge}, rpm)` : `move_absolute(${n(clawTurn(s.open))}, ${c.claw.motor.cartridge})`}; // open to ${s.open} in; the motor counts from wide open` : `  sim_claw.${jar ? `spin(${s.closed ? 'fwd' : 'reverse'}, ${s.closed ? 8 : 6}, volt)` : `move_voltage(${s.closed ? 8000 : -6000})`}; // ${s.closed ? 'close' : 'open'}`, jar ? '  task::sleep(250);' : '  pros::delay(250);');
+    else if (s.t === 'roller') { if (c.roller.on) out.push(s.power ? (jar ? `  sim_roller.spin(fwd, ${n((s.power * 120) / 1000)}, volt);` : `  sim_roller.move_voltage(${n(s.power * 120)});`) : jar ? '  sim_roller.stop();' : '  sim_roller.brake();'); }
+    else if (s.t === 'wait') out.push(jar ? `  task::sleep(${val(s, 'ms', s.ms)});` : `  pros::delay(${val(s, 'ms', s.ms)});`);
   }
   settle(); if (busy) out.push(rw ? '  waitForMotion();' : '  chassis.waitUntilDone();');
   { const at = out.findIndex(x => x === `void ${fn}() {`), top = X.start(), before = X.code(), names = (rt.vars ?? []).filter(v => usersOf(rt, v.name).length).map(v => `static constexpr double ${shared.get(v.name)} = ${n(v.value)};`); out.splice(at + 1, 0, ...top); out.splice(at, 0, ...names, ...(names.length ? [''] : []), ...tops, ...before); }
@@ -645,14 +686,14 @@ class CodeBits {
   }
   /** Everything that goes in front of the routine. */
   code(): string[] {
-    const u = this.used, c = this.c, rw = this.lib === 'RW-Template', holo = this.lib === 'HoloLib', n = (v: number) => String(+v.toFixed(2)), out: string[] = []; if (u.has('toggle') || u.has('square')) this.use('wall'); if (u.has('toggle') || u.has('seek') || u.has('square')) this.use('drive', 'at'); if (u.has('wall') || u.has('fix')) this.use('at', 'set'); if (!u.size && !this.sensors.size) return [];
+    const u = this.used, c = this.c, rw = this.lib === 'RW-Template', holo = this.lib === 'HoloLib', ez = this.lib === 'EZ-Template', n = (v: number) => String(+v.toFixed(2)), out: string[] = []; if (u.has('toggle') || u.has('square')) this.use('wall'); if (u.has('toggle') || u.has('seek') || u.has('square')) this.use('drive', 'at'); if (u.has('wall') || u.has('fix')) this.use('at', 'set'); if (!u.size && !this.sensors.size) return [];
     if ([...this.sensors.values()].some(s => s.kind === 'aivision')) out.push('#include "pros/ai_vision.hpp"');
     for (const [id, s] of this.sensors) { const adi = (cls: string, two = false) => `static pros::adi::${cls} ${id}(${s.port ? `pros::adi::ext_adi_port_${two ? 'tuple' : 'pair'}_t{${s.port}, '${s.adi}'${two ? `, '${s.adi2}'` : ''}}` : `'${s.adi}'${two ? `, '${s.adi2}'` : ''}`});`;
       out.push({ distance: `static pros::Distance ${id}(${s.port});`, optical: `static pros::Optical ${id}(${s.port});`, rotation: `static pros::Rotation ${id}(${s.port});`, imu: `static pros::Imu ${id}(${s.port}); static double ${id}_0 = 0;`, gps: `static pros::Gps ${id}(${s.port});`, vision: `static pros::Vision ${id}(${s.port});`, aivision: `static pros::AIVision ${id}(${s.port});`, encoder: adi('Encoder', true), pot: adi('AnalogIn'), line: adi('AnalogIn'), accel: adi('AnalogIn'), gyro: adi('Gyro'), switch: adi('DigitalIn'), ultrasonic: adi('Ultrasonic', true) }[s.kind]); }
     if (u.has('clock')) out.push('static std::uint32_t sim_t0 = 0;');
-    if (u.has('at')) out.push('struct SimAt { double x, y, h; };', rw ? 'static SimAt sim_at() { const auto [x, y, h] = getPose(); return {x, y, h}; } // inches and compass degrees' : 'static SimAt sim_at() { const auto at = chassis.getPose(); return {at.x, at.y, at.theta}; } // inches and compass degrees',
+    if (u.has('at')) out.push('struct SimAt { double x, y, h; };', rw ? 'static SimAt sim_at() { const auto [x, y, h] = getPose(); return {x, y, h}; } // inches and compass degrees' : ez ? 'static SimAt sim_at() { return {chassis.odom_x_get(), chassis.odom_y_get(), chassis.odom_theta_get()}; } // inches and compass degrees' : 'static SimAt sim_at() { const auto at = chassis.getPose(); return {at.x, at.y, at.theta}; } // inches and compass degrees',
       'static SimAt sim_from{0, 0, 0}; // where the last drive began', 'static void sim_mark() { sim_from = sim_at(); }', 'static double sim_off(double x, double y) { const SimAt a = sim_at(); return std::hypot(a.x - x, a.y - y); }', 'static double sim_gone() { return sim_off(sim_from.x, sim_from.y); } // in a straight line', 'static double sim_turn(double to) { return std::remainder(to - sim_at().h, 360.0); }');
-    if (u.has('idle')) out.push(rw ? 'static bool sim_idle() { waitForMotion(); return true; }' : holo ? 'static bool sim_idle() { return chassis.motion.isQueueEmpty() && !chassis.motion.isInMotion(); }' : 'static bool sim_idle() { return !chassis.isInMotion(); }');
+    if (u.has('idle')) out.push(rw ? 'static bool sim_idle() { waitForMotion(); return true; }' : ez ? 'static bool sim_idle() { chassis.pid_wait(); return true; } // a motion is over when pid_wait returns' : holo ? 'static bool sim_idle() { return chassis.motion.isQueueEmpty() && !chassis.motion.isInMotion(); }' : 'static bool sim_idle() { return !chassis.isInMotion(); }');
     if (u.has('sees')) out.push('static bool sim_sees(pros::Optical& eye, double from, double to) { const double h = eye.get_hue(); return eye.get_proximity() > 60 && eye.get_saturation() > 0.45 && (from <= to ? h >= from && h <= to : h >= from || h <= to); }');
     if (u.has('sonic')) out.push('static double sim_sonic(int v) { return v < 0 ? 394 : v / 254.0; } // inches');
     if (u.has('patch')) { const K = [...this.sensors.values()].map(s => s.kind); if (K.includes('vision')) out.push('static double sim_patch(pros::Vision& eye, int sig) { const auto o = eye.get_by_sig(0, sig); return o.signature == sig ? o.width * 100.0 / VISION_FOV_WIDTH : 0; } // % of the picture');
@@ -660,14 +701,14 @@ class CodeBits {
     if (u.has('wait')) out.push('/** Waits until `ready` has been true `times` times in a row, 10 ms apart. False after `ms`. */', 'template <class F> static bool sim_wait(F ready, int ms, int times = 1) { for (int t = 0, ok = 0; t <= ms; t += 10) { ok = ready() ? ok + 1 : 0; if (ok >= times) return true; pros::delay(10); } return false; }');
     if (u.has('drive')) out.push(...driveCode(c));
     if (u.has('seek')) out.push('/** Drives in/s forward and to the right, keeping its heading, until `ready`. False after `most` inches or `ms`. */', 'template <class F> static bool sim_seek(F ready, double fwd, double right, double most, int ms, int times = 1) {', '  sim_mark(); const double h = sim_from.h; bool done = false;', '  for (int t = 0, ok = 0; t < ms && !done && sim_gone() < most; t += 10) { ok = ready() ? ok + 1 : 0; done = ok >= times; if (!done) { sim_drive(fwd, right, std::clamp(sim_turn(h) * 6, -120.0, 120.0)); pros::delay(10); } }', '  sim_drive(0, 0, 0); pros::delay(150); return done;', '}');
-    if (u.has('set')) out.push(rw ? 'static void sim_set(double x, double y, double h) { setPose(x, y, h); }' : 'static void sim_set(double x, double y, double h) { chassis.setPose(x, y, h); }');
+    if (u.has('set')) out.push(rw ? 'static void sim_set(double x, double y, double h) { setPose(x, y, h); }' : ez ? 'static void sim_set(double x, double y, double h) { chassis.odom_xyt_set(x, y, h); chassis.drive_angle_set(h); }' : 'static void sim_set(double x, double y, double h) { chassis.setPose(x, y, h); }');
     if (u.has('wall')) out.push('/** The robot stands flat against a wall, so its distance from there and its heading are known. `wall`: compass direction of it. `edge`: from the middle of the robot to that side. False when it cannot be the wall. */', 'static bool sim_against(double wall, double edge, double fwd, double right) {', `  const SimAt a = sim_at(); const double k = wall * M_PI / 180, e = ${n(HALF / IN)} - edge - a.x * std::sin(k) - a.y * std::cos(k), turn = sim_turn(wall - std::atan2(right, fwd) * 180 / M_PI);`, `  if (std::abs(e) > ${WALL_TRUST} || std::abs(turn) > 6) return false; sim_set(a.x + e * std::sin(k), a.y + e * std::cos(k), a.h + turn); return true;`, '}');
     if (u.has('square')) out.push('/** Drives into a wall until it stands against it and takes its position and heading from there. `fwd`, `right`: the way to the wall. */', 'static bool sim_square(double fwd, double right, double wall, double edge, int ms) {', '  const double face = wall - std::atan2(right, fwd) * 180 / M_PI, k = wall * M_PI / 180; int still = 0;',
       `  for (int t = 0; t < ms && still < 100; t += 10) { const SimAt a = sim_at(); const double gap = ${n(HALF / IN)} - edge - a.x * std::sin(k) - a.y * std::cos(k), v = std::clamp(std::sqrt(110 * std::max(0.0, gap - 1.5)), 12.0, ${n(Math.max(12, topSpeed(c) * 0.6))}); sim_drive(fwd * v, right * v, gap < 2 && std::abs(sim_turn(face)) < 8 ? 0 : std::clamp(sim_turn(face) * 6, -120.0, 120.0)); pros::delay(10); still = t > 200 && sim_off(a.x, a.y) < 0.012 ? still + 10 : 0; }`, '  sim_drive(0, 0, 0); const SimAt a = sim_at(); return still >= 100 && std::abs(' + n(HALF / IN) + ' - edge - a.x * std::sin(k) - a.y * std::cos(k)) < 3 && sim_against(wall, edge, fwd, right); // further off, something stood in between', '}');
     if (u.has('toggle')) out.push('/** Leans the roller on the toggle, turns it by `deg` motor degrees and backs off. `fwd`, `right`: the way to the wall. */', 'static void sim_toggle(int port, double fwd, double right, double deg, double wall, double edge) {', '  const double h = sim_at().h; auto lean = [&](double v, bool hold) { sim_drive(fwd * v, right * v, hold ? std::clamp(sim_turn(h) * 6, -60.0, 60.0) : 0); pros::delay(10); };', '  for (int t = 0; t < 900; t += 10) lean(9, t < 250); // the wall squares the robot up', '  sim_against(wall, edge, fwd, right);', '  const double from = pros::c::motor_get_position(port);', '  for (int t = 0; t < 1200 && std::abs(pros::c::motor_get_position(port) - from) < std::abs(deg); t += 10) { pros::c::motor_move_voltage(port, deg > 0 ? 5000 : -5000); lean(9, false); }', '  pros::c::motor_brake(port); for (int t = 0; t < 120; t += 10) lean(9, false);', '  const SimAt a = sim_at(); for (int t = 0; t < 900 && sim_off(a.x, a.y) < 3; t += 10) lean(-16, true); // clear of it: the detent finishes the turn', '  sim_drive(0, 0, 0); pros::delay(150);', '}');
     if (u.has('fix')) { out.push('struct SimFix { double x, y; bool ok; };', '/** Averages how far a position sensor says the robot is from where it thinks it is. The sensor sits `f` in forward and `l` in left of the middle. */', 'template <class F> static void sim_fix(F read, double f, double l) {', '  double dx = 0, dy = 0; int n = 0; for (int i = 0; i < 8; i++) { const SimFix p = read(); const SimAt a = sim_at(); const double h = a.h * M_PI / 180; if (p.ok) { dx += p.x - (f * std::sin(h) - l * std::cos(h)) - a.x; dy += p.y - (f * std::cos(h) + l * std::sin(h)) - a.y; n++; } pros::delay(20); }', '  if (n >= 3) { const SimAt a = sim_at(); sim_set(a.x + dx / n, a.y + dy / n, a.h); }', '}',
         '/** The same with the range to a wall. `yaw`: where the sensor looks, counter-clockwise from the front. `wall`: compass direction of the wall. */', 'template <class F> static void sim_wall(F range, double f, double l, double yaw, double wall) {', '  sim_fix([=] {', `    const double d = range(); const SimAt a = sim_at(); const double h = a.h * M_PI / 180, k = wall * M_PI / 180, off = std::remainder(a.h - yaw - wall, 360.0), sx = f * std::sin(h) - l * std::cos(h), sy = f * std::cos(h) + l * std::sin(h);`, `    const double e = ${n(HALF / IN)} - d * std::cos(off * M_PI / 180) - (a.x + sx) * std::sin(k) - (a.y + sy) * std::cos(k); return SimFix{a.x + sx + e * std::sin(k), a.y + sy + e * std::cos(k), d < 100 && std::abs(off) < 25 && std::abs(e) < ${WALL_TRUST}};`, '  }, f, l);', '}'); }
-    if (u.has('halt')) out.push(rw ? 'static void sim_halt() { waitForMotion(); }' : 'static void sim_halt() { chassis.cancelAllMotions(); }'); out.push(''); return out;
+    if (u.has('halt')) out.push(rw ? 'static void sim_halt() { waitForMotion(); }' : ez ? 'static void sim_halt() { chassis.pid_wait(); } // EZ-Template has no cancel; this waits for the motion to finish' : 'static void sim_halt() { chassis.cancelAllMotions(); }'); out.push(''); return out;
   }
 }
 /** Drives every motor straight from speeds, for the moves no library has. */
@@ -679,7 +720,7 @@ function driveCode(c: RobotConfig): string[] {
   return [`/** Speeds in in/s forward and to the right, and in deg/s clockwise, as motor voltages. */`, 'static void sim_drive(double fwd, double right, double turn) {', `  static const double k[][3] = {${rows.map(x => `{${n(x.f)}, ${n(x.r)}, ${n(x.t)}}`).join(', ')}}; static const int ports[][${most}] = {${ports.join(', ')}};`, `  for (int i = 0; i < ${rows.length}; i++) { const double v = k[i][0] * fwd + k[i][1] * right + k[i][2] * turn, mv = std::clamp(v + (std::abs(v) > 20 ? (v > 0 ? 900 : -900) : 0), -12000.0, 12000.0); for (int p : ports[i]) if (p) { if (v) pros::c::motor_move_voltage(p, mv); else pros::c::motor_brake(p); } }`, '}'];
 }
 /** What a routine can ask of a mechanism. */
-export const mechActs = (m: Mechanism): MechAct[] => [...(rollers(m.type) || m.type === 'toggle' ? ['run' as const] : m.type === 'fork' ? [] : ['grip' as const]), ...(m.spread && MECHS[m.type].spreads ? ['spread' as const] : []), ...(m.turn !== 'none' ? ['turn' as const] : [])];
+export const mechActs = (m: Mechanism): MechAct[] => PLUGINS[m.type]?.acts ?? [...(rollers(m.type) || m.type === 'toggle' ? ['run' as const] : m.type === 'fork' || m.type === 'bar' || aligner(m.type) ? [] : ['grip' as const]), ...(m.spread && MECHS[m.type].spreads ? ['spread' as const] : []), ...(m.turn !== 'none' ? ['turn' as const] : [])];
 /** Declarations of a mechanism's motors and pistons in C++. `held`: it starts with the preload. */
 function mechCode(m: Mechanism, held: boolean): string[] {
   const id = `sim_m${m.id}`, note = ` // ${m.name.replace(/[^\w ,.()-]/g, '')}`;
@@ -700,7 +741,7 @@ export const TOGGLE_NAMES = WALL_NAMES;
 /** A step in words, as the list, the plan and the messages show it. */
 export function say(s: Step, c?: RobotConfig): string {
   switch (s.t) {
-    case 'mech': { const m = c && mechsOf(c).find(q => q.id === s.id), who = m?.name ?? `Mechanism ${s.id}`, lower = who.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase());
+    case 'mech': { const m = c && mechsOf(c).find(q => q.id === s.id), who = m?.name ?? `Mechanism ${s.id}`, lower = who.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase()); const plug = m && PLUGINS[m.type]; if (plug) return plug.say(m, s.act, s.v);
       if (s.act === 'run') return s.v ? `${who} ${s.v > 0 ? 'in' : 'out'} at ${num(Math.abs(s.v))}%` : `Stop the ${lower}`; if (s.act === 'turn') return `${s.v ? 'Turn' : 'Turn back'} the ${lower}`; if (s.act === 'spread') return `${s.v ? 'Open' : 'Close'} the ${lower}`;
       return m && !clampy(m.type) ? `${who} ${s.v ? 'out' : 'in'}` : `${s.v ? 'Close' : 'Open'} the ${lower}`; }
     case 'move': return `${s.through ? 'Pass' : s.dir === 'back' ? 'Back up to' : 'Drive to'} ${num(s.x)}, ${num(s.y)}${s.heading === undefined ? '' : ` facing ${num(s.heading)}°`}`;
@@ -712,6 +753,7 @@ export function say(s: Step, c?: RobotConfig): string {
     case 'else': return 'Otherwise';
     case 'repeat': return `Repeat ${s.times === 1 ? 'once' : `${s.times} times`}${s.on ? `, or until ${sayCond(s.on, c)}` : ''}`;
     case 'group': return s.name || 'Group';
+    case 'game': return STEPS[s.act]?.say(s, c) ?? 'A step of another game';
     case 'call': return `Run ${s.name || 'a group'} again${s.as === 'mirror' ? ', mirrored' : ''}${s.dx || s.dy ? `, moved by ${num(s.dx ?? 0)}, ${num(s.dy ?? 0)}` : ''}`;
     case 'toggle': return `Turn the ${TOGGLE_NAMES[s.q]} toggle ${{ R: 'red', B: 'blue', Y: 'yellow' }[s.color]}`;
     case 'fix': return s.at.kind === 'gps' ? 'Correct the position by GPS' : `Correct the position from the ${WALL_NAMES[s.wall ?? 'W']} wall`;
@@ -723,21 +765,27 @@ export function say(s: Step, c?: RobotConfig): string {
     case 'wait': return `Wait ${num(s.ms / 1000)} s`;
   }
 }
-type Spot = Routine['start'];
-export const turned = (p: Spot): Spot => ({ x: -p.x || 0, y: -p.y || 0, heading: (p.heading + 180) % 360 });
-/** Routines are written for red. The field is the same after half a turn, so blue runs the turned copy. */
-export const forAlliance = (r: Routine, a: Alliance): Routine => { if (a === 'red') return r; const { vars: _, ...q } = r; return { ...q, start: turned(r.start), steps: r.steps.map(turnedStep) }; };
-const turnedStep = (q: Step): Step => { const s = bare(q); return withMarks(s.t === 'move' ? { ...s, x: -s.x, y: -s.y, heading: s.heading === undefined ? undefined : (s.heading + 180) % 360 } : s.t === 'path' ? { ...s, x: -s.x, y: -s.y, points: s.points.map(p => ({ x: -p.x, y: -p.y })), heading: s.heading === undefined ? undefined : (s.heading + 180) % 360 } : s.t === 'turn' ? { ...s, heading: (s.heading + 180) % 360, ...(s.at ? { at: { x: -s.at.x || 0, y: -s.at.y || 0 } } : {}) } : s.t === 'call' ? moved(s, -(s.dx ?? 0) || 0, -(s.dy ?? 0) || 0) : turnStep(s, 'half'), turnedStep); };
+export type Spot = Routine['start'];
+/** A place of one alliance, as the other has it. The field of Override is the same after half a turn; in some games it is mirrored from side to side instead (src/games/registry.ts). */
+export const turned = (p: Spot, game?: string): Spot => (MIRRORED.has(game ?? '') ? { x: -p.x || 0, y: p.y, heading: (360 - p.heading) % 360 } : { x: -p.x || 0, y: -p.y || 0, heading: (p.heading + 180) % 360 });
+/** Routines are written for red. Blue runs the turned copy. */
+export const forAlliance = (r: Routine, a: Alliance): Routine => { if (a === 'red') return r; const { vars: _, ...q } = r; return { ...q, start: turned(r.start, r.game), steps: r.steps.map(MIRRORED.has(r.game ?? '') ? sidedStep : turnedStep) }; };
+/** The same step on a field that is mirrored from left to right. */
+const sidedStep = (q: Step): Step => {
+  const s = bare(q), head = (d: number) => (((360 - d) % 360) + 360) % 360, at = <P extends XY>(p: P): P => ({ ...p, x: -p.x || 0 });
+  return withMarks(s.t === 'move' ? { ...at(s), ...(s.heading === undefined ? {} : { heading: head(s.heading) }) } : s.t === 'path' ? { ...at(s), ...(s.spin ? { spin: SWAP[s.spin] } : {}), ...(s.from ? { from: { ...at(s.from), heading: head(s.from.heading) } } : {}), ...(s.nudge ? { nudge: at(s.nudge) } : {}), points: s.points.map(at), ...(s.heading === undefined ? {} : { heading: head(s.heading) }) } : s.t === 'turn' ? { ...s, heading: head(s.heading), ...(s.at ? { at: at(s.at) } : {}), ...(s.way ? { way: SWAP[s.way] } : {}), ...(s.swing ? { swing: SWAP[s.swing] } : {}) } : s.t === 'call' ? moved(s, -(s.dx ?? 0) || 0, s.dy ?? 0) : s.t === 'wrist' && Math.abs(s.deg) < 179 ? { ...s, deg: -s.deg || 0 } : s.t === 'game' ? STEPS[s.act]?.other?.(s) ?? s : turnStep(s, 'side'), sidedStep);
+};
+const turnedStep = (q: Step): Step => { const s = bare(q); return withMarks(s.t === 'move' ? { ...s, x: -s.x, y: -s.y, heading: s.heading === undefined ? undefined : (s.heading + 180) % 360 } : s.t === 'path' ? { ...s, x: -s.x, y: -s.y, ...(s.from ? { from: turned(s.from) } : {}), ...(s.nudge ? { nudge: { x: -s.nudge.x || 0, y: -s.nudge.y || 0 } } : {}), points: s.points.map(p => ({ x: -p.x, y: -p.y })), heading: s.heading === undefined ? undefined : (s.heading + 180) % 360 } : s.t === 'turn' ? { ...s, heading: (s.heading + 180) % 360, ...(s.at ? { at: { x: -s.at.x || 0, y: -s.at.y || 0 } } : {}) } : s.t === 'call' ? moved(s, -(s.dx ?? 0) || 0, -(s.dy ?? 0) || 0) : s.t === 'game' ? STEPS[s.act]?.other?.(s) ?? s : turnStep(s, 'half'), turnedStep); };
 /** Without the links to shared values, whose numbers a turned copy no longer has. */
 const bare = (s: Step): Step => { if (!s.use) return s; const { use: _, ...q } = s; return q as Step; };
 const withMarks = (s: Step, f: (q: Step) => Step): Step => ((s.t === 'move' || s.t === 'path') && s.marks ? { ...s, marks: s.marks.map(m => ({ ...m, do: f(m.do) as Quick })) } : s);
 const moved = (s: Extract<Step, { t: 'call' }>, dx: number, dy: number): Step => { const { dx: _, dy: __, ...q } = s; return { ...q, ...(dx ? { dx } : {}), ...(dy ? { dy } : {}) }; };
-const HALF_TURN: Record<Quadrant, Quadrant> = { W: 'E', E: 'W', S: 'N', N: 'S' }, DIAGONAL: Record<Quadrant, Quadrant> = { W: 'S', S: 'W', E: 'N', N: 'E' };
+const HALF_TURN: Record<Quadrant, Quadrant> = { W: 'E', E: 'W', S: 'N', N: 'S' }, DIAGONAL: Record<Quadrant, Quadrant> = { W: 'S', S: 'W', E: 'N', N: 'E' }, SIDES: Record<Quadrant, Quadrant> = { W: 'E', E: 'W', S: 'S', N: 'N' };
 const SWAP = { left: 'right', right: 'left', forward: 'forward', back: 'back' } as const;
 /** The steps with a condition, a toggle or a wall, for the turned (blue) or mirrored copy of a routine. */
-function turnStep(s: Step, how: 'half' | 'mirror'): Step {
-  const to = how === 'half' ? HALF_TURN : DIAGONAL; if (s.t === 'square') return how === 'mirror' ? { ...s, dir: SWAP[s.dir] } : { ...s }; if (s.t === 'toggle') return { ...s, q: to[s.q], color: how === 'mirror' || s.color === 'Y' ? s.color : s.color === 'R' ? 'B' : 'R' }; if (s.t === 'fix') return { ...s, ...(s.wall ? { wall: to[s.wall] } : {}) };
-  if ((s.t === 'until' || s.t === 'if' || s.t === 'seek' || s.t === 'repeat') && s.on) { const q = { ...s, on: turnCond(s.on, how) } as typeof s; if (q.t === 'seek' && how === 'mirror') q.dir = SWAP[q.dir]; return q; } return { ...s };
+function turnStep(s: Step, how: 'half' | 'mirror' | 'side'): Step {
+  const to = how === 'half' ? HALF_TURN : how === 'side' ? SIDES : DIAGONAL; if (s.t === 'square') return how !== 'half' ? { ...s, dir: SWAP[s.dir] } : { ...s }; if (s.t === 'toggle') return { ...s, q: to[s.q], color: how === 'mirror' || s.color === 'Y' ? s.color : s.color === 'R' ? 'B' : 'R' }; if (s.t === 'fix') return { ...s, ...(s.wall ? { wall: to[s.wall] } : {}) };
+  if ((s.t === 'until' || s.t === 'if' || s.t === 'seek' || s.t === 'repeat') && s.on) { const q = { ...s, on: turnCond(s.on, how) } as typeof s; if (q.t === 'seek' && how !== 'half') q.dir = SWAP[q.dir]; return q; } return { ...s };
 }
 /** Corners of a robot standing at `p`, in inches. */
 function footprint(p: Spot, c: RobotConfig): XY[] { const o = outline(c), a = (p.heading * Math.PI) / 180, s = Math.sin(a), k = Math.cos(a); return [[o.front, o.half], [o.front, -o.half], [o.tail, -o.half], [o.tail, o.half]].map(([f, l]) => ({ x: p.x + (f * s - l * k) / IN, y: p.y + (f * k + l * s) / IN })); }
@@ -757,7 +805,7 @@ export const mirrored = (r: Routine): Routine => ({ ...r, start: { x: r.start.y,
 const flipped = (d: number) => (((90 - d) % 360) + 360) % 360, MOVED = ['x', 'y', 'heading', 'at.x', 'at.y', 'deg', 'dx', 'dy', 'on.x', 'on.y', 'on.deg', 'on.v'];
 /** One step for the other half of the side. Shared values for places are let go, those for speeds and the like stay. */
 export function mirrorStep(k: Step): Step {
-  const s = unlink(k, MOVED); return withMarks(s.t === 'move' ? { ...s, x: s.y, y: s.x, ...(s.heading === undefined ? {} : { heading: flipped(s.heading) }) } : s.t === 'path' ? { ...s, x: s.y, y: s.x, ...(s.spin ? { spin: SWAP[s.spin] } : {}), points: s.points.map(p => ({ x: p.y, y: p.x })), ...(s.heading === undefined ? {} : { heading: flipped(s.heading) }) } : s.t === 'turn' ? { ...s, heading: flipped(s.heading), ...(s.at ? { at: { x: s.at.y, y: s.at.x } } : {}), ...(s.way ? { way: SWAP[s.way] } : {}), ...(s.swing ? { swing: SWAP[s.swing] } : {}) } : s.t === 'call' ? moved(s, s.dy ?? 0, s.dx ?? 0) : s.t === 'wrist' && Math.abs(s.deg) < 179 ? { ...s, deg: -s.deg || 0 } : turnStep(s, 'mirror'), mirrorStep);
+  const s = unlink(k, MOVED); return withMarks(s.t === 'move' ? { ...s, x: s.y, y: s.x, ...(s.heading === undefined ? {} : { heading: flipped(s.heading) }) } : s.t === 'path' ? { ...s, x: s.y, y: s.x, ...(s.spin ? { spin: SWAP[s.spin] } : {}), ...(s.from ? { from: { x: s.from.y, y: s.from.x, heading: flipped(s.from.heading) } } : {}), ...(s.nudge ? { nudge: { x: s.nudge.y, y: s.nudge.x } } : {}), points: s.points.map(p => ({ x: p.y, y: p.x })), ...(s.heading === undefined ? {} : { heading: flipped(s.heading) }) } : s.t === 'turn' ? { ...s, heading: flipped(s.heading), ...(s.at ? { at: { x: s.at.y, y: s.at.x } } : {}), ...(s.way ? { way: SWAP[s.way] } : {}), ...(s.swing ? { swing: SWAP[s.swing] } : {}) } : s.t === 'call' ? moved(s, s.dy ?? 0, s.dx ?? 0) : s.t === 'wrist' && Math.abs(s.deg) < 179 ? { ...s, deg: -s.deg || 0 } : turnStep(s, 'mirror'), mirrorStep);
 }
 /** A routine with its repeats, groups and calls written out one after the other. */
 export const unroll = (r: Routine): Unrolled => writeOut(r, mirrorStep);
@@ -776,12 +824,13 @@ export function checkRoutine(r: Routine, c: RobotConfig): { i: number; text: str
     if (s.off || (rest[i] && !r.steps.some((g, j) => g.t === 'group' && called.has(g.name) && j < i && i <= j + under(r.steps, j)))) return; const bad = (text: string) => out.push({ i, text });
     if ((s.t === 'move' || s.t === 'path') && s.marks) for (const m of s.marks) for (const q of checkRoutine({ name: '', start: r.start, steps: [m.do] }, c)) bad(`${say(m.do, c).replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}, at ${num(m.at)}% of the way: ${q.text}`);
     if (s.t === 'turn' && s.swing && holonomic(c)) bad('this drivetrain cannot keep one side still, so it turns on the spot');
-    if (s.t === 'else' && !follows(r.steps, i)) bad('it has to come right after the steps of an "if"'); if (s.t === 'repeat' && s.on) { const why = condProblem(s.on, c, true, top); if (why) bad(why); }
+    if (s.t === 'else' && !follows(r.steps, i)) bad('it has to come right after the steps of an "if"'); if (s.t === 'repeat' && s.on) { const inside = r.steps.slice(i + 1, i + 1 + under(r.steps, i)).some(q => q.t === 'call' || ('wait' in q && q.wait === false)), why = condProblem(s.on, c, busy || inside, top); if (why) bad(why); }
     if (s.t === 'group' && r.steps.findIndex(q => q.t === 'group' && q.name === s.name) < i) bad('another group already has this name'); if ((s.t === 'group' || s.t === 'repeat' || s.t === 'else') && !under(r.steps, i)) bad('there are no steps in it yet');
     if (s.t === 'call') { const g = groupAt(r.steps, s.name); if (g < 0) bad(s.name ? `there is no group called ${s.name}` : 'choose the group to run'); else if (i > g && i <= g + under(r.steps, g)) bad('a group cannot run itself'); }
     if (s.t === 'lift') { if (c.lift.type === 'none' || !c.lift.motors.length) bad('this robot has no powered lift'); else if (s.height > top + 0.05) bad(`the lift only reaches ${top.toFixed(1)} in`); }
-    if (s.t === 'claw' && !hasClaw(c)) bad('this robot has no claw'); else if (s.t === 'claw' && !s.closed && s.open !== undefined && c.claw.drive === 'piston') bad('a piston claw only opens all the way. Give the claw a motor');
+    if (s.t === 'claw' && !hasClaw(c)) bad('this robot has no claw'); else if (s.t === 'claw' && !s.closed && s.open !== undefined && c.claw.drive !== 'motor') bad(`a ${c.claw.drive === 'ratchet' ? 'ratchet' : 'piston'} claw only opens all the way. Choose the motor claw on the Robots page`);
     if (s.t === 'mech') { const m = mechsOf(c).find(q => q.id === s.id); if (!m) bad('the mechanism it works is no longer on this robot'); else if (!mechActs(m).includes(s.act)) bad(s.act === 'turn' ? `the ${m.name} cannot turn` : s.act === 'spread' ? `the ${m.name} has no piston that opens it` : `the ${m.name} cannot do that`); }
+    if (s.t === 'game') { const k = STEPS[s.act], why = k ? k.problem?.(s, c) : 'this step belongs to another game'; if (why) bad(why); }
     if (s.t === 'wrist' && !c.wrist.on) bad('this robot has no wrist'); if (s.t === 'roller' && !c.roller.on) bad('this robot has no toggle roller');
     if (s.t === 'until' && !s.on && !busy) bad('no drive is running. Turn on "Start the next steps while driving" in the drive before it');
     if ((s.t === 'until' || s.t === 'if' || s.t === 'seek') && s.on) {
@@ -821,6 +870,7 @@ export function targets(r: Routine, cfg: RobotConfig): Targets {
     else if (s.t === 'square') { const e = flank(cfg, s.dir), { wall } = wallOf(at.heading, s.dir), a = (WALL_AT[wall] * Math.PI) / 180, nx = Math.round(Math.sin(a)), ny = Math.round(Math.cos(a)), d = typeof e === 'string' ? 0 : Math.max(0, HALF / IN - e - at.x * nx - at.y * ny); go(at.x + d * nx, at.y + d * ny, WALL_AT[wall] - WAYS[s.dir], top * 0.6, true); t += 0.3; free = t; points.push({ x: at.x, y: at.y }); }
     else if (s.t === 'until') { const q = s.on, going = Math.max(0, free - t); t += !q ? Math.min(going, going * 0.5) : q.c === 'time' ? Math.max(0, q.s - t) : q.c === 'arrived' ? going : needsDrive(q) ? going * 0.5 : (s.timeout ?? WAIT) / 2; }
     else if (s.t === 'lift') { const h = Math.min(s.height, kin.topIn); if (s.wait !== false) t += 0.1 + Math.abs(h - lift) / 30; lift = h; } else if (s.t === 'wait') t += s.ms / 1000; else if (s.t === 'wrist') t += s.wait === false ? 0 : 0.5; else if (s.t === 'fix') t += 0.2;
+    else if (s.t === 'game') { const k = STEPS[s.act], p = k?.goes?.(at, s, cfg); if (p) { go(p.x, p.y, p.heading, top * 0.7, true); points.push({ x: p.x, y: p.y }); } t += k ? k.usual ?? 1 : 0; free = Math.max(t, free); }
     else if (s.t === 'claw') { t += 0.25; if (!s.closed) scored(); } else if (s.t === 'mech') { if (s.wait !== false && s.act !== 'run') t += 0.25; if ((s.act === 'run' && s.v < 0) || (s.act === 'grip' && !s.v) || (s.act === 'spread' && s.v)) scored(); }
     else if (s.t === 'roller' && s.power && T) for (const q of QUADS) { const p = besideToggle(cfg, T, q, at); if (Math.hypot(p.x - at.x, p.y - at.y) < 4) toggles.add(q); }
   }
@@ -847,17 +897,17 @@ export function mend(v: unknown): Routine | null {
   }, fine = (s: Step): boolean => {
     if (!s || typeof s !== 'object') return false; if (s.use !== undefined && (!s.use || typeof s.use !== 'object' || Object.values(s.use).some(n => typeof n !== 'string'))) delete s.use; const lim = (x: { timeout?: number; speed?: number }) => { if (x.timeout !== undefined) { if (ok(x.timeout)) x.timeout = nr(x.timeout, 3, 0.1, 30); else delete x.timeout; } if (x.speed !== undefined) { if (ok(x.speed)) x.speed = nr(x.speed, 1, 0.05, 1); else delete x.speed; } };
     switch (s.t) {
-      case 'move': xy(s); lim(s); extras(s); if (s.heading !== undefined && !ok(s.heading)) delete s.heading; return true; case 'path': if (!['pursuit', 'profile', 'drift', 'swing'].includes(s.mode)) s.mode = 'profile'; if (s.spin !== 'left' && s.spin !== 'right') delete s.spin; if (s.firm !== true) delete s.firm; for (const k of ['leave', 'arrive'] as const) if (s[k] !== undefined) { if (ok(s[k])) s[k] = nr(s[k], 0, -12, 12); else delete s[k]; } if (!Array.isArray(s.points)) s.points = []; s.points = s.points.filter(p => p && ok(p.x) && ok(p.y)); xy(s); lim(s); extras(s); if (s.heading !== undefined && !ok(s.heading)) delete s.heading; return true;
+      case 'move': xy(s); lim(s); extras(s); if (s.heading !== undefined && !ok(s.heading)) delete s.heading; return true; case 'path': if (!['pursuit', 'profile', 'drift', 'swing'].includes(s.mode)) s.mode = 'profile'; if (s.spin !== 'left' && s.spin !== 'right') delete s.spin; if (s.firm !== true) delete s.firm; if (s.from !== undefined && !(s.from && ok(s.from.x) && ok(s.from.y) && ok(s.from.heading))) delete s.from; if (s.nudge !== undefined) { if (s.nudge && ok(s.nudge.x) && ok(s.nudge.y)) s.nudge = { x: nr(s.nudge.x, 0, -4, 4), y: nr(s.nudge.y, 0, -4, 4) }; else delete s.nudge; } for (const k of ['leave', 'arrive'] as const) if (s[k] !== undefined) { if (ok(s[k])) s[k] = nr(s[k], 0, -12, 12); else delete s[k]; } if (!Array.isArray(s.points)) s.points = []; s.points = s.points.filter(p => p && ok(p.x) && ok(p.y)); xy(s); lim(s); extras(s); if (s.heading !== undefined && !ok(s.heading)) delete s.heading; return true;
       case 'turn': s.heading = nr(s.heading, 0); lim(s); if (s.at !== undefined) { if (s.at && typeof s.at === 'object') xy(s.at); else delete s.at; } if (s.tail !== true) delete s.tail; for (const k of ['way', 'swing'] as const) if (s[k] !== 'left' && s[k] !== 'right') delete s[k]; return true;
       case 'else': s.n = Math.round(nr(s.n, 0, 0, 120)); return true; case 'repeat': s.n = Math.round(nr(s.n, 0, 0, 120)); s.times = Math.round(nr(s.times, 2, 1, 50)); if (s.on !== undefined && !cond(s.on)) delete s.on; return true;
       case 'group': s.n = Math.round(nr(s.n, 0, 0, 120)); s.name = typeof s.name === 'string' ? s.name.slice(0, 40) : 'Group'; if (s.fold !== true) delete s.fold; return true;
       case 'call': if (typeof s.name !== 'string') return false; s.name = s.name.slice(0, 40); if (s.as !== 'mirror') delete s.as; for (const k of ['dx', 'dy'] as const) if (!ok(s[k]) || !s[k]) delete s[k]; else s[k] = nr(s[k], 0, -140, 140); return true; case 'until': lim(s); if (s.on) return cond(s.on); s.inches = nr(s.inches, 12, 0, 200); return true; case 'seek': lim(s); if (!['forward', 'back', 'left', 'right'].includes(s.dir)) s.dir = 'forward'; if (s.most !== undefined) s.most = nr(s.most, SEEK, 1, 140); return cond(s.on); case 'if': s.n = Math.round(nr(s.n, 1, 0, 120)); return cond(s.on);
       case 'toggle': lim(s); return QUADS.includes(s.q) && ['R', 'B', 'Y'].includes(s.color); case 'square': lim(s); if (!['forward', 'back', 'left', 'right'].includes(s.dir)) s.dir = 'back'; return true; case 'fix': return !!s.at && typeof s.at === 'object' && Object.hasOwn(SENSORS, s.at.kind) && (s.wall === undefined || QUADS.includes(s.wall));
-      case 'lift': s.height = nr(s.height, 0, 0, 40); return true; case 'wrist': s.deg = nr(s.deg, 0, -185, 185); return true; case 'roller': s.power = nr(s.power, 0, -100, 100); return true; case 'mech': s.v = nr(s.v, 0, -100, 100); return ok(s.id); case 'wait': s.ms = nr(s.ms, 250, 0, 60000); return true; case 'claw': s.closed = !!s.closed; if (s.open !== undefined) { if (ok(s.open) && !s.closed && s.open < CLAW_WIDE) s.open = nr(s.open, CLAW_WIDE, CLAW_LEAST, CLAW_WIDE); else delete s.open; } return true;
+      case 'lift': s.height = nr(s.height, 0, 0, 40); return true; case 'wrist': s.deg = nr(s.deg, 0, -185, 185); return true; case 'roller': s.power = nr(s.power, 0, -100, 100); return true; case 'mech': s.v = nr(s.v, 0, -100, 100); return ok(s.id); case 'game': if (typeof s.act !== 'string') return false; s.set = Object.fromEntries(Object.entries(s.set && typeof s.set === 'object' ? s.set : {}).filter(([, v]) => ok(v) || typeof v === 'string' || typeof v === 'boolean').slice(0, 12)); return true; case 'wait': s.ms = nr(s.ms, 250, 0, 60000); return true; case 'claw': s.closed = !!s.closed; if (s.open !== undefined) { if (ok(s.open) && !s.closed && s.open < CLAW_WIDE) s.open = nr(s.open, CLAW_WIDE, CLAW_LEAST, CLAW_WIDE); else delete s.open; } return true;
     } return false;
   };
   // A step that cannot be saved must not leave the ones around it counting others in.
   const all = o.steps as Step[], good = all.map(s => fine(s)); all.forEach((s, j) => { if (s && good[j] && isHead(s)) { const lost = good.slice(j + 1, j + 1 + s.n).filter(g => !g).length; if (lost) s.n -= lost; } });
-  const vars = Array.isArray(o.vars) ? o.vars.filter((v, i, l) => v && typeof v.name === 'string' && v.name && ok(v.value) && l.findIndex(q => q?.name === v.name) === i).slice(0, 40).map(v => ({ name: v.name.slice(0, 30), value: v.value })) : [], out: Routine = { name: typeof o.name === 'string' && o.name ? o.name : 'Routine', start: s0, steps: all.filter((_, j) => good[j]), ...(vars.length ? { vars } : {}) };
+  const vars = Array.isArray(o.vars) ? o.vars.filter((v, i, l) => v && typeof v.name === 'string' && v.name && ok(v.value) && l.findIndex(q => q?.name === v.name) === i).slice(0, 40).map(v => ({ name: v.name.slice(0, 30), value: v.value })) : [], out: Routine = { name: typeof o.name === 'string' && o.name ? o.name : 'Routine', start: s0, steps: all.filter((_, j) => good[j]), ...(vars.length ? { vars } : {}), ...(typeof o.game === 'string' && o.game !== 'override' ? { game: o.game } : {}) };
   if (out.steps.some(s => s.use)) share(out); return out;
 }

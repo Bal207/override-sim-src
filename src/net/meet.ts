@@ -1,11 +1,13 @@
 // Where two browsers find each other. They need a place to leave the few messages of a handshake, so this uses public MQTT
 // brokers that anybody may use without an account. Several at once, since one may be down. All that passes there is
 // encrypted with a key from the room code, and the addresses with a second key that never leaves the two browsers.
+// If the page has a server of its own, that comes first and the public ones stay for when it cannot be reached.
+import { cloudSocket, cloudUrl } from './cloud.ts';
 export interface Places { /** addresses of the brokers */ brokers: string[]; /** servers that tell a browser its own public address, and relays if there are any */ ice: RTCIceServer[] }
 /** To add a relay for networks that allow no direct connection, put `{ urls: 'turn:…', username, credential }` into `ice`. */
 const PLACES: Places = { brokers: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'], ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
 /** Tests put their own here before the page starts. */
-export const places = (): Places => (globalThis as { __places?: Places }).__places ?? PLACES;
+export const places = (): Places => { const p = (globalThis as { __places?: Places }).__places ?? PLACES; return cloudUrl() ? { ...p, brokers: [cloudSocket('/meet'), ...p.brokers] } : p; };
 
 // ---------- MQTT 3.1.1, the little that is needed ----------
 const enc = new TextEncoder(), dec = new TextDecoder();

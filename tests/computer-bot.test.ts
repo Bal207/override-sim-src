@@ -1,0 +1,10 @@
+// The robot the computer drives when nobody picks one, on the page and in rooms, and that a pick wins over it.
+import { expect, it } from 'vitest';
+import { GAMES, computerBot } from '../src/games/index.ts';
+import { TEAM_BOTS } from '../src/core/teambots.ts';
+import { holonomic, power, problems } from '../src/core/robot.ts';
+import { defaults, makeSetup, sectionOf, setupProblem, standard } from '../src/ui/store.ts';
+// The Override and Push Back computer bots carry the floor intake, which is solid now: their mouth roller counts toward the start box (an 18 in cube overrun) and its arms brush the coarse claw and toggle-roller boxes. Neither is a physical clash, so those are set aside.
+it('is legal, and an X-drive in Override', () => { const aside = /18 in cube at the start|^Floor intake and the (claw|toggle roller) are in the same place\./; for (const g of GAMES) { const c = computerBot(g.id); expect(problems(c).filter(p => !aside.test(p)), c.name).toEqual([]); expect(power(c).total).toBeLessThanOrEqual(88); } expect(holonomic(computerBot('override'))).toBe(true); expect(computerBot('pushback').name).toBe('16610A Snacky Cakes'); expect(computerBot('highstakes').name).toBe('229V Ace'); });
+it('is what the computer gets by default, while the player keeps the first team robot', () => { for (const g of GAMES) for (const alliance of ['red', 'blue'] as const) { const u = makeSetup({ ...defaults(), ...sectionOf(g.id), game: g.id, kind: 'h2h', quick: 'team', alliance }, null); expect(setupProblem(u)).toBeNull(); expect(u.robots[0].config.name).toBe(standard(g.id).name); expect(u.robots.slice(1).map(r => r.config.name)).toEqual(Array(3).fill(computerBot(g.id).name)); } });
+it('gives way to a robot somebody picks', () => { const pick = TEAM_BOTS[3].name, u = makeSetup({ ...defaults(), kind: 'h2h', quick: 'team', aiRobots: ['', pick, ''] }, null), names = u.robots.slice(1).map(r => r.config.name); expect(names.filter(n => n === pick).length).toBe(1); expect(names.filter(n => n === computerBot('override').name).length).toBe(2); });

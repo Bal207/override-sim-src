@@ -49,6 +49,10 @@ describe('rooms', () => {
   it('begins with the computer when the only one who was not ready leaves or stays away', () => {
     for (const how of ['leave', 'lost'] as const) { const { l, say, ready, opened, go } = hall(), a = l.add('A'), b = l.add('B'); say(a, { t: 'create', size: 1, fill: 'easy', robot }); say(b, { t: 'join', code: l.view(a).room!.code, robot }); ready(a); expect(opened).toHaveLength(0); if (how === 'leave') say(b, { t: 'leave' }); else { l.drop(b); go(WAIT.gone + 0.6); } expect(opened, how).toHaveLength(1); expect(opened[0].setup.robots.filter(r => r.ai === 'easy')).toHaveLength(1); }
   });
+  it('gives the place of somebody long gone to a friend before the match can begin', () => {
+    const { l, say, ready, opened, go } = hall(), a = l.add('A'), b = l.add('B'), c = l.add('C'); say(a, { t: 'create', size: 1, fill: 'easy', robot }); const code = l.view(a).room!.code; say(b, { t: 'join', code, robot }); ready(a); l.drop(b); go(WAIT.free + 0.4); say(c, { t: 'join', code, robot });
+    expect(c.room).toBe(a.room); expect(opened).toHaveLength(0); ready(c); expect(opened).toHaveLength(1); expect(opened[0].setup.robots.every(r => r.driver === 'human' && !r.ai)).toBe(true);
+  });
   it('stops people who guess codes', () => { const { l, say, notes } = hall(), a = l.add('A'), b = l.add('B'); say(a, { t: 'create', size: 1, fill: null, robot }); const code = l.view(a).room!.code; for (let i = 0; i < 9; i++) say(b, { t: 'join', code: 'ZZZZZ', robot }); say(b, { t: 'join', code, robot }); expect(b.room).toBeNull(); expect(notes(b).at(-1)).toMatch(/Wait a minute/); });
   it('does not let a queue match be joined or changed by code', () => { const { l, go, queue, say } = hall(), [a, b, c] = ['A', 'B', 'C'].map(n => l.add(n)); queue(a); queue(b); go(0.2); say(c, { t: 'join', code: a.room!.code, robot }); expect(c.room).toBeNull(); expect(l.view(a).room!.code).toBe(''); say(a, { t: 'fill', fill: 'easy' }); expect(a.room!.fill).toBeNull(); });
 });

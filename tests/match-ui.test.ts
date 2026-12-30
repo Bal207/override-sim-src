@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
+import { computerBot } from '../src/games/index.ts';
 import { defaults, makeSetup, otherRobots, revive, setupProblem } from '../src/ui/store.ts';
-import { DEFAULT_ROBOT } from '../src/core/robot.ts';
 
 test('settings saved before the computer players existed still give the same match', () => {
   const { quick, level, aiRobots, skipAuton, keys, ...old } = defaults(); void [quick, level, aiRobots, skipAuton, keys];
@@ -11,7 +11,7 @@ test('settings saved before the computer players existed still give the same mat
 test('ready-made matches put everyone on the right side, apart from each other', () => {
   for (const alliance of ['red', 'blue'] as const) for (const quick of ['duel', 'team'] as const) for (const at of [{ x: -60, y: -6, heading: 90 }, { x: -6, y: -60, heading: 0 }]) for (const useRoutine of [false, true]) {
     const s = defaults(); Object.assign(s, { kind: 'h2h', quick, level: 'hard', alliance, useRoutine, skipAuton: true, start: alliance === 'red' ? at : { x: -at.x, y: -at.y, heading: at.heading + 180 } });
-    const u = makeSetup(s, null); expect(setupProblem(u)).toBeNull(); expect(u.robots.map(r => r.alliance === alliance)).toEqual(quick === 'duel' ? [true, false] : [true, true, false, false]); expect(u.robots.slice(1).every(r => r.ai === 'hard' && r.config.name === DEFAULT_ROBOT.name)).toBe(true); expect(u.robots[0].ai).toBeUndefined();
+    const u = makeSetup(s, null); expect(setupProblem(u)).toBeNull(); expect(u.robots.map(r => r.alliance === alliance)).toEqual(quick === 'duel' ? [true, false] : [true, true, false, false]); expect(u.robots.slice(1).every(r => r.ai === 'hard' && r.config.name === computerBot('override').name)).toBe(true); expect(u.robots[0].ai).toBeUndefined();
     expect(u.skipAuton).toBe(!useRoutine); // a routine you chose is always run
   }
 });

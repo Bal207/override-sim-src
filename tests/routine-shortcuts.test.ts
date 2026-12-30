@@ -4,7 +4,7 @@ import load, { type MainModule } from '@mujoco/mujoco';
 import { Session } from '../src/core/session.ts';
 import { IN } from '../src/core/field.ts';
 import { DEFAULT_ROBOT, driveGroups, type RobotConfig } from '../src/core/robot.ts';
-import { PRESETS } from '../src/core/presets.ts';
+import { PRESETS } from './mech-robots.ts';
 import { checkRoutine, exportCode, type Routine, type Step } from '../src/core/routine.ts';
 import { across, clash, forewarn, holder, pickUp, placeOn, type Loose, type Pose } from '../src/core/shortcuts.ts';
 import { broken, trouble } from '../src/ui/editor.ts';

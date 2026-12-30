@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import load, { type MainModule } from '@mujoco/mujoco';
 import { Session } from '../src/core/session.ts';
 import { DEFAULT_ROBOT, DRIFT_ROBOT, driveGroups, type RobotConfig } from '../src/core/robot.ts';
-import { PRESETS } from '../src/core/presets.ts';
+import { PRESETS } from './mech-robots.ts';
 import { GOALS, IN } from '../src/core/field.ts';
 import { STARTS, blocked } from '../src/core/start.ts';
 import { defaults, makeSetup, setupProblem, turned, type Store } from '../src/ui/store.ts';

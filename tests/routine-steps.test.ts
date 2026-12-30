@@ -5,7 +5,7 @@ import { DEFAULT_ROBOT, driveGroups, newSensor, SENSORS, type RobotConfig, type 
 import { IN, type Alliance } from '../src/core/field.ts';
 import { active, checkRoutine, depths, flank, forAlliance, insertStep, lookout, mend, mirrored, moveStep, removeStep, say, targets, turnerOf, type Routine, type Step } from '../src/core/routine.ts';
 import { newSensorCond, readsOf, refOf, sayCond, type Cond } from '../src/core/conds.ts';
-import { sample } from '../src/ui/store.ts';
+import { sample } from './author.ts';
 import { cleanRoutine } from '../server/play/check.ts';
 import { slim } from '../src/net/messages.ts';
 

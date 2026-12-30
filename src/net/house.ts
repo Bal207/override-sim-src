@@ -1,12 +1,12 @@
 // The page's side of a room that runs in this browser: carries messages between the worker with the room, this page and
 // the direct lines of the friends.
 import { CLOSED } from './messages.ts';
-import { Door, type Line } from './peer.ts';
+import { Door } from './peer.ts';
 import type { FromHouse, ToHouse } from './house.worker.ts';
-import type { Dial, WireEvents } from './wire.ts';
+import type { Dial, FriendLine, WireEvents } from './wire.ts';
 
 export class House {
-  private w = new Worker(new URL('./house.worker.ts', import.meta.url), { type: 'module' }); private door: Door; private lines = new Map<number, { on: WireEvents; line: Line | null }>(); private ids = 0; private over = false; /** friends connected right now */ get friends() { return [...this.lines.values()].filter(l => l.line).length; }
+  private w = new Worker(new URL('./house.worker.ts', import.meta.url), { type: 'module' }); private door: Door; private lines = new Map<number, { on: WireEvents; line: FriendLine | null }>(); private ids = 0; private over = false; /** friends connected right now */ get friends() { return [...this.lines.values()].filter(l => l.line).length; }
   /** Share of a core that the match takes, and ms it lost so far. */ load = { share: 0, late: 0 };
   constructor(readonly code: string, on: { /** the way in for friends opened or closed */ changed(): void; broken(): void; /** a friend has a page of another version */ other(): void }) {
     this.say({ t: 'open', code }); this.w.onmessage = e => this.hear(e.data); this.w.onerror = e => { console.error('Room stopped:', e.message); on.broken(); };
@@ -15,7 +15,7 @@ export class House {
   }
   get found() { return this.door.found; }
   private say(m: ToHouse) { this.w.postMessage(m); }
-  private enter(line: Line | null, on: WireEvents, own: boolean) { const id = ++this.ids; this.lines.set(id, { on, line }); this.say({ t: 'line', id, own }); return id; }
+  private enter(line: FriendLine | null, on: WireEvents, own: boolean) { const id = ++this.ids; this.lines.set(id, { on, line }); this.say({ t: 'line', id, own }); return id; }
   private hear(m: FromHouse) {
     if (m.t === 'load') { this.load = m; return; } const l = this.lines.get(m.id); if (!l) return;
     if (m.t === 'text') { if (!l.line) l.on.data(m.text); else l.line.send(m.text, m.text.startsWith('{"t":"pong"')); } else if (m.t === 'frame') { if (l.line) l.line.frame(m.f); else l.on.data(m.f.buffer as ArrayBuffer); }

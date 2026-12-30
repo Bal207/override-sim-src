@@ -25,7 +25,7 @@ class Drive {
 }
 export class Lead {
   private drive: Drive; private pads: { at: number; p: Pad }[] = []; private seen: Sample[] = []; private trust = 1; private turn = 1; private box; private goals; private last: Place | null = null; private ease: Place = { x: 0, y: 0, a: 0 };
-  constructor(c: RobotConfig, side: Alliance, bare = false) { this.drive = new Drive(c, side); this.goals = bare ? [] : GOALS; this.box = outline(c); }
+  constructor(c: RobotConfig, side: Alliance, bare = false /* or another game, whose goals stand elsewhere */) { this.drive = new Drive(c, side); this.goals = bare ? [] : GOALS; this.box = outline(c); }
   clear() { this.pads = []; this.seen = []; this.trust = this.turn = 1; this.last = null; this.ease = { x: 0, y: 0, a: 0 }; }
   /** What the sticks say from `at` on, in ms of this computer. */
   press(p: Pad, at: number) { this.pads.push({ at, p }); while (this.pads.length > 2 && this.pads[1].at < at - 1500) this.pads.shift(); }
@@ -73,7 +73,7 @@ export const placeOf = (b: Float32Array, i: number): Place => { const o = i * 7;
 export class Front {
   readonly lead: Lead; private base: number; private own: number[]; private rest: number[]; private pieces: number[]; private box; private share = 0; private far = 0; private out = new Float32Array(0);
   constructor(setup: Setup, ready: Extract<FromWorker, { t: 'ready' }>, private you: number) {
-    const r = setup.robots[you], id = (k: number) => ready.kinds.indexOf(`r${k}_base`); this.lead = new Lead(r.config, r.alliance, setup.bare); this.base = id(you); this.own = ready.kinds.flatMap((k, i) => (k.startsWith(`r${you}_`) ? [i] : [])); this.rest = setup.robots.map((_, k) => id(k)).filter(i => i !== this.base); this.pieces = [...ready.pins.map(p => p.body), ...ready.cups]; this.box = outline(r.config);
+    const r = setup.robots[you], id = (k: number) => ready.kinds.indexOf(`r${k}_base`); this.lead = new Lead(r.config, r.alliance, setup.bare || !!setup.game); this.base = id(you); this.own = ready.kinds.flatMap((k, i) => (k.startsWith(`r${you}_`) ? [i] : [])); this.rest = setup.robots.map((_, k) => id(k)).filter(i => i !== this.base); this.pieces = [...ready.pins.map(p => p.body), ...ready.cups]; this.box = outline(r.config);
   }
   frame(time: number, buf: Float32Array) { this.lead.told(time, placeOf(buf, this.base)); }
   /** What the robot takes along: what the server says it holds, and whatever stands inside its frame. */

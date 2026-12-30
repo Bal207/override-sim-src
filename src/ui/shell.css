@@ -1,0 +1,93 @@
+/* The screens. Which one shows is written on <body data-screen>. */
+body:not([data-screen]) #app { visibility: hidden }
+.home, .play-bar, .drawer-close { display: none }
+.to-home .ico { width: 14px; height: 14px }
+.brand { cursor: default } .brand .to-home { margin-left: -4px }
+body[data-screen] .panel { scrollbar-gutter: auto }
+
+/* ---- start screen ---- */
+[data-screen=home] #app { grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
+[data-screen=home] :is(aside, .bench, .board, .views, .brand, .low, .corner, .warning) { display: none }
+[data-screen=home] header { position: absolute; inset: 0 0 auto; height: 64px; background: none; border: 0; grid-template-columns: 1fr; z-index: 5; pointer-events: none }
+[data-screen=home] .right { padding-right: 22px } [data-screen=home] .right > * { pointer-events: auto }
+[data-screen=home] .stage { grid-area: 1/1 }
+[data-screen=home] .home { display: block; position: absolute; inset: 0; z-index: 4; overflow: auto; color: #eef0f1; background: linear-gradient(90deg, rgba(10, 12, 14, .94) 0, rgba(10, 12, 14, .82) 380px, rgba(10, 12, 14, 0) 820px); pointer-events: none }
+[data-screen=home] :is(.right button.icon, .who-am-i) { background: rgba(18, 20, 23, .8); color: #eef0f1; border-color: #3a4147 }
+.home-in { pointer-events: auto; box-sizing: border-box; min-height: 100%; width: min(440px, 100%); padding: clamp(20px, 6vh, 64px) 24px 20px clamp(24px, 5vw, 72px); display: flex; flex-direction: column; box-sizing: content-box; box-sizing: border-box; width: min(500px, 100%) }
+.home h1 { font: 700 clamp(44px, 9vh, 76px)/.92 var(--face); margin: 0 0 clamp(14px, 3vh, 28px); letter-spacing: -.01em } .home h1 span { color: var(--yellow) }
+.home-games .games { display: flex; gap: 18px; margin: 0 0 clamp(12px, 2.6vh, 24px); padding: 0; border: 0 }
+.home-games .games button { border: 0; background: none; box-shadow: none !important; padding: 0 0 6px; color: #a0a7ac; text-align: left; border-bottom: 3px solid transparent; border-radius: 0 }
+.home-games .games button b { font-size: 16px } .home-games .games button span { display: none } .home-games .games button:hover { color: #fff } .home-games .games button[aria-pressed=true] { color: #fff; border-bottom-color: var(--yellow) }
+.home-list { display: grid; gap: 2px }
+.home-list button { display: flex; align-items: baseline; gap: 14px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; padding: clamp(6px, 1.15vh, 11px) 16px; margin-left: -16px; transition: background-color var(--quick) }
+.home-list b { font: 600 clamp(19px, 3vh, 25px)/1.15 var(--face); min-width: 132px } .home-list span { color: #b3babf; font-size: 13.5px }
+.home-item:hover, .home-item:focus-visible { background: rgba(255, 255, 255, .11) }
+.home-list .first { background: var(--yellow); color: #1c2226; margin: 0 0 10px; padding: clamp(10px, 1.8vh, 16px) 18px; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px) } .home-list .first b { font-weight: 700; font-size: clamp(24px, 3.8vh, 32px) } .home-list .first span { color: #3d3a22 } .home-list .first:hover { background: var(--yellow-hi) }
+.home :focus-visible { outline-color: #fff; box-shadow: none; outline-offset: -3px }
+.home-foot { margin-top: auto; padding-top: 18px } .home-foot .fan, .home-foot small { color: #a0a7ac; margin: 0 }
+
+/* ---- set up, and the pages of the workspaces ---- */
+body:is([data-screen=setup], [data-screen=robots], [data-screen=code], [data-screen=online]) .bench :is(.goals) { display: none }
+body:is([data-screen=setup], [data-screen=online], [data-screen=settings]) :is(.board, .bench, .views, .low, .corner) { display: none }
+body:is([data-screen=robots], [data-screen=routines]) .board { display: none }
+body:is([data-screen=setup], [data-screen=online]) #app { grid-template-columns: minmax(0, 1fr) minmax(400px, 500px) }
+body:is([data-screen=setup], [data-screen=online]) .panel { padding: 10px 28px 40px }
+body:is([data-screen=setup], [data-screen=online]) .start-dock { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px }
+[data-screen=robots] #app { grid-template-columns: minmax(0, 1fr) minmax(400px, 460px) }
+[data-screen=code] #app { grid-template-columns: minmax(0, 1fr) minmax(420px, 44vw) }
+[data-screen=settings] #app { grid-template-columns: minmax(0, 1fr) } [data-screen=settings] .stage { display: none } [data-screen=settings] aside { grid-column: 1; border: 0 } [data-screen=settings] .panel { padding: 20px max(24px, calc(50vw - 330px)) 60px }
+body:is([data-screen=setup], [data-screen=robots], [data-screen=code], [data-screen=online], [data-screen=routines], [data-screen=settings]) header { grid-template-columns: auto 1fr auto } 
+.page-title { font: 700 20px/1 var(--face) }
+aside { position: relative }
+[data-screen] .tabs { display: none } body:is([data-screen=routines], [data-screen=robots], [data-screen=code]) .tabs { display: none }
+
+/* ---- routines: list, field, inspector ---- */
+[data-screen=routines] #app { grid-template: 56px minmax(0, 1fr) / minmax(380px, 430px) minmax(0, 1fr) }
+[data-screen=routines] aside { grid-area: 2/1; border: 0; border-right: 1px solid var(--line) } [data-screen=routines] .stage { grid-area: 2/2 }
+[data-screen=routines] .goals { display: none } [data-screen=routines] .bench { grid-template-columns: auto minmax(0, 1fr) } [data-screen=routines] .run { border-right: 0 }
+#inspector { display: none } [data-screen=routines] #inspector:not(:empty) { display: block; grid-area: 2/3; overflow: auto; border-left: 1px solid var(--line); background: var(--paper); padding: 14px 18px }
+[data-screen=routines] #app:has(#inspector:not(:empty)) { grid-template-columns: minmax(360px, 400px) minmax(0, 1fr) minmax(270px, 320px) } [data-screen=routines] #app:has(#inspector:not(:empty)) header { grid-column: 1/4 }
+
+/* ---- the match: the field is the window ---- */
+[data-screen=play] #app { grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
+[data-screen=play] .stage { grid-area: 1/1; grid-template-rows: minmax(0, 1fr) }
+[data-screen=play] header { position: absolute; inset: 0 0 auto; height: auto; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; background: none; border: 0; z-index: 4; pointer-events: none }
+[data-screen=play] header :is(button, .seg) { pointer-events: auto } [data-screen=play] .brand { padding: 12px 0 0 14px } [data-screen=play] :is(.brand small, .page-title, .to-home, .right > :not(.views, .play-bar, .data-button)) { display: none }
+[data-screen=play] .play-bar { display: flex; gap: 6px } [data-screen=play] .right { padding: 12px 14px 0 0; flex-wrap: wrap; row-gap: 6px } [data-screen=play] .play-bar button { background: var(--glass) }
+[data-screen=play] .board { grid-template-columns: 104px 128px 104px; height: 58px; background: var(--glass); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px)) } [data-screen=play] .side { font-size: 36px } [data-screen=play] .clock { font-size: 28px }
+[data-screen=play] .views { transition: opacity .3s } [data-screen=play].still .views:not(:focus-within) { opacity: 0 }
+[data-screen=play].still .view { cursor: none }
+[data-screen=play] .bench { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; background: none; border: 0; pointer-events: none; z-index: 2 } [data-screen=play] .bench > * { pointer-events: auto }
+[data-screen=play] .run, [data-screen=play] .line-host { display: none }
+[data-screen=play] .goals { align-self: flex-start; margin-left: 14px; width: min(760px, calc(100% - 28px)); background: var(--glass); border: 0; clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px) }
+[data-screen=play] .scrub { width: 100%; background: var(--paper) }
+[data-screen=play] .flags { top: 66px } [data-screen=play] .corner { top: 66px } @media (min-width: 821px) { [data-screen=play]:has(.play-bar .delay:not(:empty)) .corner { top: 108px } } [data-screen=play] .low { bottom: 154px; justify-items: end }
+[data-screen=play] .page-title { display: none }
+[data-screen=play] aside { display: none } [data-screen=play][data-drawer] aside { display: grid; position: absolute; inset: 0 0 0 auto; width: min(400px, 100%); z-index: 6; box-shadow: -14px 0 40px var(--shade) } [data-screen=play] .drawer-close { display: flex; justify-content: flex-end; padding: 8px 10px 0 } [data-screen=play] aside { grid-template-rows: auto minmax(0, 1fr) }
+.match-menu { padding: 22px 24px 24px } .match-menu[open] { display: grid; gap: 8px } .match-menu h2 { font-size: 26px; margin: 0 0 6px } .match-menu button { min-height: 42px; font-size: 15px }
+
+@media (max-width: 820px) {
+  body[data-screen]:not([data-screen=play], [data-screen=home]) #app { height: auto; min-height: 100%; grid-template: auto auto auto / minmax(0, 1fr) }
+  body[data-screen]:not([data-screen=play], [data-screen=home]) :is(header, aside, .stage) { grid-column: 1; grid-row: auto } body:is([data-screen=setup], [data-screen=online]) .stage { display: none }
+  body:is([data-screen=setup], [data-screen=online]) .panel { padding: 8px 16px 40px } [data-screen=routines] #inspector:not(:empty) { grid-area: auto; border-left: 0 }
+  [data-screen=play] #app, [data-screen=home] #app { height: 100% } body:is([data-screen=play], [data-screen=home]) { overflow: hidden }
+  [data-screen=play] .board { grid-template-columns: 62px 84px 62px; height: 46px } [data-screen=play] .side { font-size: 26px } [data-screen=play] .clock { font-size: 20px } [data-screen=play] .stage { grid-template-rows: minmax(0, 1fr) }
+  [data-screen=play] .views { display: none } [data-screen=home] .home { background: rgba(10, 12, 14, .8) } .home-list span { font-size: 12.5px }
+}
+@media (prefers-reduced-motion: no-preference) { body[data-screen=home] .home-in { animation: home-in .4s cubic-bezier(.16, 1, .3, 1) } @keyframes home-in { from { opacity: 0; transform: translateX(-18px) } } }
+body:not([data-screen=play]) .play-bar { display: none }
+.play-bar .delay:not(:empty) { align-self: center; padding: 7px 11px; background: var(--glass); font-variant-numeric: tabular-nums }
+
+/* ---- robot data, opened with the Data button ---- */
+body .right .data-button { display: none } body:is([data-screen=play], [data-screen=routines], [data-screen=code], [data-screen=robots]) .right .data-button { display: inline-flex } [data-screen=play] .data-button { background: var(--glass) } .data-button[aria-pressed=true] { background: var(--ink) !important; color: var(--paper) }
+.view > .tel { position: absolute; left: 14px; top: 14px; bottom: 14px; width: min(350px, calc(100% - 28px)); overflow: auto; z-index: 3 } [data-screen=play] .view > .tel { top: 66px; bottom: 126px } [data-data] .low { left: 378px }
+[data-screen=routines] .view > .tel { position: fixed; left: auto; right: 0; top: 56px; bottom: 0; width: min(330px, 100%); border-width: 0 0 0 1px; border-radius: 0; z-index: 6 } [data-screen=routines][data-data] .low { left: 14px }
+body:is([data-screen=home], [data-screen=setup], [data-screen=online], [data-screen=settings]) .tel { display: none }
+.pass-field { display: grid; justify-items: start; gap: 2px } .pass-field .field { width: 100% }
+[data-screen=routines] #app:has(#inspector:not(:empty)) .dock.first { display: none }
+/* phones: nothing wider than the screen, nothing on top of each other */
+@media (max-width: 820px) {
+  body:is([data-screen=setup], [data-screen=online]) .start-dock { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px }
+  [data-screen=play] .play-bar .delay { display: none } [data-screen=play] .right { flex-wrap: nowrap }
+  body[data-screen=code] header { grid-template: auto auto / auto minmax(0, 1fr); height: auto } [data-screen=code] :is(.brand, .right) { grid-row: 1 } [data-screen=code] .right { grid-column: 2 } [data-screen=code] .board { grid-row: 2; grid-column: 1 / -1; justify-self: center; grid-template-columns: 84px 104px 84px; height: 50px }
+}

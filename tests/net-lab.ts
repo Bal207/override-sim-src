@@ -51,7 +51,11 @@ export async function chrome(url: string, init: string, o: { size?: [number, num
       click: (t: string) => until(`(() => { const b = [...document.querySelectorAll('button')].find(b => (b.textContent.trim() === ${JSON.stringify(t)} || b.querySelector('b')?.textContent === ${JSON.stringify(t)}) && b.offsetParent && !b.disabled); b?.click(); return b; })()`, 8000),
       key: (code: string, down: boolean) => send('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', code, key: /^Key/.test(code) ? code.slice(3).toLowerCase() : code, windowsVirtualKeyCode: /^Key/.test(code) ? code.charCodeAt(3) : 0 }), shot: async (f: string) => { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(f, Buffer.from(r.result.data, 'base64')); } };
   }
-  const list = async () => (await (await fetch(`http://${base}/json`)).json()) as { type: string; id: string; webSocketDebuggerUrl: string }[], first = (await list()).find(x => x.type === 'page')!, page = await attach(first); if (url) await page.go(url);
+  const list = async () => (await (await fetch(`http://${base}/json`)).json()) as { type: string; id: string; webSocketDebuggerUrl: string }[], first = (await list()).find(x => x.type === 'page')!, page = await attach(first); if (url) await page.go(url.includes('#') ? url : `${url}#setup`); // past the start screen, see tests/shell.test.ts for that
   return { ...page, errors, warned, base, first, attach, list, pid: p.pid!, kill: () => p.kill('SIGKILL'), close: async () => { p.kill(); await new Promise<void>(r => { if (p.exitCode !== null || p.signalCode) r(); else { p.once('exit', () => r()); setTimeout(r, 3000); } }); await nap(100); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Chrome still writes */ } } };
 }
 export const setPlaces = (brokers: string[]) => `globalThis.__places = ${JSON.stringify({ brokers, ice: [] })};`;
+/** The way to multiplayer: the choice on the start screen. */
+export const toFriends = (p: { until: (x: string, ms?: number) => Promise<number> }) => p.until(`(() => { const b = document.querySelector('.home-list [data-id=online]'); b?.click(); return b; })()`, 8000);
+/** Out of a match over the network, through its menu. */
+export const leaveMatch = async (p: { click: (t: string) => Promise<number> }) => { await p.click('Menu'); await p.click('Leave the match'); };

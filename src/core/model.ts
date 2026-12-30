@@ -3,8 +3,9 @@ import { GOALS, HALF, LOADERS, PIN_H, QUADS, TOGGLES, TOGGLE_LEN, TOGGLE_Z, WALL
 import shapes from './shapes.json' with { type: 'json' };
 import { wheels, type CadPart, type RobotPlacement } from './robot.ts';
 import { mountOrigin, robotTree, type Body, type Geom } from './parts.ts';
+import { PLUGINS, mechsOf } from './mechs.ts';
 
-export interface ObjectProps { pinKg: number; cupKg: number; plasticMu: number; tileMu: number; toggleDetent: number }
+export interface ObjectProps { pinKg: number; cupKg: number; plasticMu: number; tileMu: number; toggleDetent: number; /** things of other games, left out while nobody changed them */ blockKg?: number; ringKg?: number; mogoKg?: number }
 /** Estimates: masses are CAD plastic volume times typical density. Friction and detent are typical values. */
 export const DEFAULT_OBJECTS: ObjectProps = { pinKg: 0.071, cupKg: 0.078, plasticMu: 0.3, tileMu: 0.65, toggleDetent: 0.05 };
 
@@ -29,8 +30,8 @@ export const quatFromZ = (a: number[]): [number, number, number, number] => {
   const q = [1 + z, -y, x, 0], n = Math.hypot(...q);
   return [q[0] / n, q[1] / n, q[2] / n, 0];
 };
-// Collision bits: 1 static field, 2 objects, 4 floor, 8 toggles and loaders, 16+ one per robot
-const ROBOTS = 16 | 32 | 64 | 128;
+// Collision bits: 1 static field, 2 objects, 4 floor, 8 toggles and loaders, 16+ one per robot. Two geoms meet when one's contype meets the other's conaffinity, either way round; a geom with noPieces carries no contype, so it meets the field and the other robots but never a piece.
+export const ROBOTS = 16 | 32 | 64 | 128;
 
 /** Collision shape of an imported part in its mount's frame, metres. */
 export function cadPoints(c: CadPart): number[][] {
@@ -46,10 +47,10 @@ function solid(v: number[][]): number[][] {
   const u = n.map(x => x / A), high = Math.max(...v.map(q => Math.abs(sub(q, o).reduce((s, x, k) => s + x * u[k], 0)))); return high > 5e-4 ? v : [...v, ...v.map(q => q.map((x, k) => x + u[k] * 1e-3))];
 }
 const solidCad = (r: RobotPlacement) => r.config.cad.map((c, k) => ({ c, k })).filter(({ c }) => c.collide !== 'none' && cadPoints(c).length >= 4);
-function robotXml(r: RobotPlacement, i: number) {
+export function robotXml(r: RobotPlacement, i: number) {
   const c = r.config, p = `r${i}_`, bit = 16 << i, mask = 1 | 2 | 4 | 8 | (ROBOTS & ~bit), tree = robotTree(c), yaw = ((90 - r.heading) * Math.PI) / 180;
-  const geom = (g: Geom) => !g.hit ? '' : g.s === 'box' ? `<geom type="box" contype="${bit}" conaffinity="${mask}" pos="${vs(...g.p)}" size="${vs(...g.d.map(v => v / 2))}" ${g.r ? `euler="${vs(...g.r)}"` : ''} ${g.extra ?? ''}/>`
-    : `<geom type="cylinder" contype="${bit}" conaffinity="${g.wheel === undefined ? mask : mask & ~4}" pos="${vs(...g.p)}" size="${vs(g.d[0], g.d[1] / 2)}" euler="${vs(90, 0, g.r?.[2] ?? 0)}" ${g.extra ?? ''}/>`;
+  const geom = (g: Geom) => !g.hit ? '' : g.s === 'box' ? `<geom type="box" contype="${g.noPieces ? 0 : bit}" conaffinity="${g.noPieces ? mask & ~2 : mask}" pos="${vs(...g.p)}" size="${vs(...g.d.map(v => v / 2))}" ${g.r ? `euler="${vs(...g.r)}"` : ''} ${g.extra ?? ''}/>`
+    : `<geom type="cylinder" contype="${g.noPieces ? 0 : bit}" conaffinity="${(g.wheel === undefined ? mask : mask & ~4) & ~(g.noPieces ? 2 : 0)}" pos="${vs(...g.p)}" size="${vs(g.d[0], g.d[1] / 2)}" euler="${vs(90, 0, g.r?.[2] ?? 0)}" ${g.extra ?? ''}/>`;
   const one = (b: Body): string => {
     const j = b.joint, deg = (v: number) => (j!.type === 'hinge' ? (v * 180) / Math.PI : v), root = !b.parent, t = b.tilt ?? 0;
     const cad = solidCad(r).filter(({ c: q }) => q.on === b.name).map(({ k }) => `<geom type="mesh" mesh="${p}cad${k}" contype="${bit}" conaffinity="${mask}" pos="${vs(...mountOrigin(c, b.name as 'base'))}"/>`).join('');
@@ -61,10 +62,10 @@ function robotXml(r: RobotPlacement, i: number) {
   };
   return one(tree.bodies[0]);
 }
-const robotTail = (r: RobotPlacement, i: number) => { const p = `r${i}_`; return {
+export const robotTail = (r: RobotPlacement, i: number) => { const p = `r${i}_`; return {
   mesh: solidCad(r).map(({ c, k }) => `<mesh name="${p}cad${k}" vertex="${cadPoints(c).map(v => vs(...v)).join(' ')}"/>`).join(''),
   fixed: i ? '' : solidCad(r).filter(({ c }) => c.on === 'field').map(({ k }) => `<geom type="mesh" mesh="${p}cad${k}" contype="1" conaffinity="0"/>`).join(''),
-  eq: robotTree(r.config).links.map(l => `<joint joint1="${p}${l.a}" joint2="${p}${l.b}" polycoef="0 ${l.k} 0 0 0" solref=".003 1"/>`).join(''),
+  eq: robotTree(r.config).links.map(l => `<joint joint1="${p}${l.a}" joint2="${p}${l.b}" polycoef="0 ${l.k} 0 0 0" solref=".003 1"/>`).join('') + mechsOf(r.config).map((m, k) => PLUGINS[m.type]?.equality?.(m, k, p) ?? '').join(''),
   sens: wheels(r.config).map((_, n) => `<touch name="${p}n${n}" site="${p}ws${n}"/>`).join('') }; };
 
 /** `bare` clears the floor: goals are gone, and pins and cups wait beside the field. */

@@ -29,9 +29,14 @@ export const findToolchain = () => (toolchain ??= (async () => {
 })());
 
 export function isProsProject(dir: string) { return existsSync(path.join(dir, 'project.pros')) && existsSync(path.join(dir, 'include', 'api.h')); }
+/** A VEXcode project marks itself with vex/mkenv.mk and vex/mkrules.mk, a .v5code file and a compile_commands.json; it uses the VEX device API, not PROS. */
+export function isVexcodeProject(dir: string) { if (!existsSync(dir)) return false; try { return existsSync(path.join(dir, 'vex', 'mkenv.mk')) || existsSync(path.join(dir, 'vex', 'mkrules.mk')) || readdirSync(dir).some(f => f.endsWith('.v5code')) || existsSync(path.join(dir, 'compile_commands.json')); } catch { return false; } }
+let bits: Promise<boolean> | null = null;
+/** Apple's clang has no <bits/stdc++.h>, which EZ-Template and some community libraries include. */
+const hasBits = (sdk: string[]) => (bits ??= (async () => { const f = path.join(CACHE, 'bits.cpp'); writeFileSync(f, '#include <bits/stdc++.h>\nint main(){}\n'); return (await run('clang++', [...sdk, '-std=gnu++20', '-fsyntax-only', f])).code === 0; })());
 export async function build(project: string, onProgress: (s: string) => void = () => {}): Promise<BuildResult> {
   const t0 = Date.now(), fail = (text: string): BuildResult => ({ ok: false, errors: [{ file: '', line: 0, text }], log: text, ms: Date.now() - t0, notes: [] });
-  if (!isProsProject(project)) return fail(`${project} is not a PROS project: it needs project.pros and include/api.h.`);
+  if (!isProsProject(project)) return fail(isVexcodeProject(project) ? `${project} is a VEXcode project. The simulator compiles PROS code against a simulated kernel, and a VEXcode project uses the VEX device API instead, so it cannot run here. JAR-Template is VEXcode only and does not support PROS. You can still export and import JAR-style routines from the Routines page.` : `${project} is not a PROS project: it needs project.pros and include/api.h.`);
   if (!existsSync(path.join(project, 'include/pros/abstract_motor.hpp'))) return fail('This project uses PROS 3. The simulator needs PROS 4 (kernel 4.x).');
   let sdk: string[]; try { sdk = await findToolchain(); } catch (e) { return fail((e as Error).message); }
   const inc = path.join(project, 'include'), rt = path.join(ROOT, 'runtime'), dir = path.join(CACHE, 'build', hash(project)); mkdirSync(dir, { recursive: true });
@@ -42,8 +47,16 @@ export async function build(project: string, onProgress: (s: string) => void = (
   const std = /^\s*CXX_STANDARD\s*[:?]?=\s*(\S+)/m.exec(existsSync(path.join(project, 'common.mk')) ? readFileSync(path.join(project, 'common.mk'), 'utf8') : '')?.[1] ?? 'gnu++23';
   // RW-Template ships its library compiled for the Brain, plus the source for its own simulator. Use that source here.
   const rw = path.join(project, 'sim/rw'), lib = existsSync(path.join(project, 'include/rw')) && existsSync(rw) ? walk(rw).filter(f => f.endsWith('.cpp')) : []; if (lib.length) extra.push(path.join(project, 'include/rw'));
-  const src = walk(path.join(project, 'src')).filter(f => /\.(c|cc|cpp|cxx)$/.test(f) && !skip.includes(f)).concat(lib), own = ['kernel.cpp', 'devices.cpp', 'lcd.cpp', 'aivision.cpp'].map(f => path.join(rt, f));
-  const headers = [...walk(inc), ...walk(path.join(project, 'src')), ...walk(rt)].filter(f => /\.(h|hh|hpp|inl)$/.test(f) && !/[\\/](Eigen|liblvgl)[\\/]/.test(f));
+  // Community projects sometimes keep sources in their own folders named by EXTRA_SRCDIRS, which may sit inside src/ already.
+  const more = paths('EXTRA_SRCDIRS').filter(d => existsSync(d));
+  const src = [...new Set(walk(path.join(project, 'src')).filter(f => /\.(c|cc|cpp|cxx)$/.test(f) && !skip.includes(f)).concat(more.flatMap(d => walk(d)).filter(f => /\.(c|cc|cpp|cxx)$/.test(f)), lib))], own = ['kernel.cpp', 'devices.cpp', 'lcd.cpp', 'aivision.cpp'].map(f => path.join(rt, f));
+  const headers = [...walk(inc), ...walk(path.join(project, 'src')), ...more.flatMap(walk), ...walk(rt)].filter(f => /\.(h|hh|hpp|inl)$/.test(f) && !/[\\/](Eigen|liblvgl)[\\/]/.test(f));
+  // EZ-Template and some community libraries include <bits/stdc++.h>, which Apple's clang lacks. Stand in for it when the project really asks for it.
+  if ([...walk(inc), ...walk(path.join(project, 'src'))].some(f => /\.(h|hh|hpp|inl|c|cc|cpp|cxx)$/.test(f) && readFileSync(f).includes('bits/stdc++.h')) && !(await hasBits(sdk))) {
+    const shim = path.join(CACHE, 'stDCxx', 'bits'); mkdirSync(shim, { recursive: true });
+    writeFileSync(path.join(shim, 'stdc++.h'), ['// Stands in for GCC\'s <bits/stdc++.h> on Apple clang: the headers it pulls in.', ...['algorithm', 'array', 'atomic', 'bitset', 'cctype', 'cfenv', 'cfloat', 'chrono', 'climits', 'clocale', 'cmath', 'codecvt', 'complex', 'concepts', 'condition_variable', 'csetjmp', 'csignal', 'cstdarg', 'cstddef', 'cstdio', 'cstdlib', 'cstring', 'ctime', 'cwchar', 'cwctype', 'deque', 'exception', 'filesystem', 'fstream', 'functional', 'future', 'initializer_list', 'iomanip', 'ios', 'iosfwd', 'iostream', 'istream', 'iterator', 'limits', 'list', 'locale', 'map', 'memory', 'mutex', 'new', 'numbers', 'numeric', 'optional', 'ostream', 'queue', 'random', 'ranges', 'ratio', 'regex', 'scoped_allocator', 'set', 'shared_mutex', 'span', 'sstream', 'stack', 'streambuf', 'string', 'string_view', 'strstream', 'system_error', 'thread', 'tuple', 'type_traits', 'typeindex', 'typeinfo', 'unordered_map', 'unordered_set', 'utility', 'valarray', 'variant', 'vector', 'version'].map(h => `#include <${h}>`)].join('\n') + '\n');
+    extra.push(path.join(CACHE, 'stDCxx'));
+  }
   const headStamp = hash(headers.map(f => f + statSync(f).mtimeMs).join('|') + sdk.join(' ') + std);
   const objs: string[] = [], errors: Diag[] = []; let log = '', done = 0; const jobs = [...own, ...src], total = jobs.length;
   const one = async (f: string) => {
@@ -66,6 +79,6 @@ export async function build(project: string, onProgress: (s: string) => void = (
     ? `void* s${i}[80] __asm__(${q(n)}) = {${Array(80).fill('(void*)any').map((v, k) => (k < 2 ? '0' : v)).join(',')}};` : `long s${i}(void) __asm__(${q(n)}); long s${i}(void){return sim_unimplemented(${q((names[i] ?? n).replace(/^_/, ''))});}`).join('\n'));
   const bin = path.join(dir, 'robot-' + hash([...objs].sort().join())), ln = existsSync(bin) ? { code: 0, out: '' } : await run('clang++', [...sdk, '-O1', '-w', '-x', 'c', stubs, '-x', 'none', ...objs, '-o', bin]);
   if (ln.code) { const un = [...ln.out.matchAll(/^ {2}"(.+?)", referenced from/gm)].map(m => m[1]);
-    return { ok: false, errors: un.length ? un.map(u => ({ file: '', line: 0, text: `Missing function: ${u}. If it comes from a precompiled library (.a), the simulator needs that library's source code.` })) : [{ file: '', line: 0, text: ln.out.slice(0, 600) }], log: ln.out, ms: Date.now() - t0, notes: [] }; }
+    return { ok: false, errors: un.length ? un.map(u => ({ file: '', line: 0, text: `Missing function: ${u}. The simulator links your project's own source; if this comes from a precompiled library (.a), the simulator needs that library's source code — put its .cpp files into your project's src/ folder.` })) : [{ file: '', line: 0, text: ln.out.slice(0, 600) }], log: ln.out, ms: Date.now() - t0, notes: [] }; }
   return { ok: true, bin, errors: [], log, ms: Date.now() - t0, notes: [] };
 }

@@ -1,0 +1,41 @@
+// Real browsers with our own server, run on this computer: two people meet through the matchmaker although their networks
+// allow no direct line, play a whole match through the pipe, and the result changes their rating. Left out without Chrome.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { CLOUD, cloudServer, setCloud } from './cloud-lab.ts';
+import { CHROME, badLine, broker, chrome, files, nap, setPlaces, toFriends, leaveMatch } from './net-lab.ts';
+
+const ROOT = path.resolve(import.meta.dirname, '..'), SHOTS = process.env.SHOTS; let dir = '', site: Awaited<ReturnType<typeof files>>, clean: (() => unknown)[] = []; type Page = Awaited<ReturnType<typeof chrome>>;
+beforeAll(async () => { if (!CHROME || !CLOUD) return; dir = mkdtempSync(path.join(os.tmpdir(), 'site-')); execFileSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', ROOT, '--bypass-lock', '--mode', 'web', '--outDir', dir, '--emptyOutDir', '--logLevel', 'error'], { env: { ...process.env, NODE_ENV: 'production' } }); site = await files(dir); }, 60000);
+afterEach(async () => { for (const f of clean.splice(0).reverse()) await f(); }); afterAll(() => { site?.close(); if (dir) rmSync(dir, { recursive: true, force: true }); });
+const PLAYS = `__net.status && ['auton', 'driver'].includes(__net.status.phase)`, TWO = '__net.lobby?.room?.seats.filter(s => s.name).length === 2', quiet = (...l: Page[]) => { for (const p of l) expect(p.errors).toEqual([]); };
+const server = async () => { const c = await cloudServer([new URL(site.url).origin]); clean.push(c.close); return c; }, open = async (init: string, hash = '') => { const p = await chrome(site.url + hash, init); clean.push(p.close); return p; };
+const shot = async (p: Page, name: string) => { if (SHOTS) await p.shot(path.join(SHOTS, `${name}.png`)); };
+describe.skipIf(!CHROME || !CLOUD)('with our own server', () => {
+  it('two strangers meet, play through the pipe, get a rating, and play again', async () => {
+    const c = await server(), bad = await badLine({ delay: 0, jitter: 0, loss: 0, cut: true }); clean.push(bad.close); const ann = await c.player('Ann'), bob = await c.player('Bob'), a = await open(setCloud(c.url, ann) + bad.script), b = await open(setCloud(c.url, bob) + bad.script);
+    await toFriends(a); await a.click('Find somebody'); await a.until('__net.looking === 1'); expect(await a.text()).toMatch(/Nobody else is looking/); await toFriends(b); await b.until('__net.looking === 1'); expect(await b.text()).toMatch(/1 person is looking/); await shot(b, 'looking'); await b.click('Find somebody');
+    await a.until(TWO, 30000); await b.until(TWO); const [host, guest] = await a.get('!!__net.house') ? [a, b] : [b, a]; expect(await guest.get('__net.wire.slow')).toBe(true); expect(await host.get('__net.lobby.room.code')).toBe(await guest.get('__net.lobby.room.code')); await host.ev(`__net.send({ t: 'auton', on: false })`); await host.until('!__net.lobby.room.auton');
+    for (const p of [a, b]) await p.click('Ready'); for (const p of [a, b]) await p.until(PLAYS, 40000); const count = () => guest.get('[__net.count, performance.now(), __net.status.clock]') as Promise<number[]>, x = await count(); await nap(5000); const y = await count(), rate = ((y[0] - x[0]) / (y[1] - x[1])) * 1000, pace = ((x[2] - y[2]) / (y[1] - x[1])) * 1000; console.log(JSON.stringify({ rate, pace, delay: await guest.get('__net.rtt') })); expect(rate).toBeGreaterThan(18); expect(rate).toBeLessThan(36); expect(pace).toBeGreaterThan(0.9);
+    const me = await guest.get('__net.lobby.room.seats.findIndex(s => s.you)'), pos = () => host.get(`(r => [r.x, r.y])(__net.status.robots[${me}])`) as Promise<number[]>, was = await pos(); await guest.key('KeyW', true); await nap(1500); await guest.key('KeyW', false); await nap(400); const now = await pos(); expect(Math.hypot(now[0] - was[0], now[1] - was[1])).toBeGreaterThan(8);
+    for (const p of [a, b]) await p.until(`__net.status?.phase === 'done'`, 140000); const end = await a.get('[__net.status.final.red, __net.status.final.blue]'), line = `[...document.querySelectorAll('.result p')].find(p => /rating/i.test(p.textContent) && !p.hidden)?.textContent`; for (const p of [a, b]) await p.until(line, 20000); const said = [await a.get(line), await b.get(line)]; console.log(JSON.stringify({ end, said })); await shot(a, 'result'); expect(await a.get(`document.querySelector('.result').innerText`)).toMatch(/Against Bob/);
+    expect(said.map(s => +(/^Rating ([+−]\d+)$/.exec(s)?.[1].replace('−', '-') ?? 0)).reduce((p, q) => p + q)).toBe(0); const m = (await c.db.prepare('SELECT * FROM matches').all()).results as { id: string; red: number; blue: number; rated: number }[]; expect(m).toHaveLength(1); expect(m[0]).toMatchObject({ red: end[0], blue: end[1], rated: 1 }); if (end[0] !== end[1]) expect(said.sort()).toEqual(['Rating +24', 'Rating −24']);
+    for (const p of [a, b]) await p.click('Rematch'); for (const p of [a, b]) await p.until(PLAYS, 40000); expect(await a.get('__net.start.id')).toMatch(/^[0-9a-f]{32}$/); expect(await a.get('__net.start.id')).not.toBe(m[0].id); expect(await b.get('__net.start.id')).toBe(await a.get('__net.start.id'));
+    await guest.ev('__net.lost()'); await guest.until(`__net.state !== 'on'`, 3000); const back = await guest.until(PLAYS + ` && __net.state === 'on' && __net.wire.slow && __net.count > 30`, 15000); expect(await guest.get('__net.lobby.room.seats.findIndex(s => s.you)')).toBe(me); console.log(JSON.stringify({ back })); await leaveMatch(host); await guest.until(`__net.state === 'closed'`, 8000); expect(await guest.text()).toMatch(/closed by whoever made it/); quiet(a, b);
+  }, 240000);
+  it('shows open rooms, lets others in, and passes over one that is gone', async () => {
+    const c = await server(), a = await open(setCloud(c.url, await c.player('Ann'))), b = await open(setCloud(c.url)); for (const p of [a, b]) { await toFriends(p); await p.until('__net.lobby?.room && __net.looking !== null'); } await a.ev(`[...document.querySelectorAll('label')].find(l => /Show in open games/.test(l.textContent)).querySelector('input').click()`);
+    await b.until('__net.rooms.length === 1'); expect(await b.text()).toMatch(/Open games[^]*Ann[^]*Override · 1 v 1 · rating 1000/); await b.ev(`[...document.querySelectorAll('section')].at(-1).scrollIntoView({ block: 'end' })`); await shot(b, 'rooms'); await b.ev(`__net.others = [{ ...__net.others[0], code: 'ZZZZZ' }]; __net.pick('ZZZZZ')`); await b.until(`__net.place?.role === 'host' && __net.lobby?.room && __net.rooms.length === 1`, 25000); expect(await b.get('[...__net.skip]')).toEqual(['ZZZZZ']);
+    await b.click('Join'); await b.until(TWO); await a.until(TWO); expect(await b.get('__net.lobby.room.code')).toBe(await a.get('__net.lobby.room.code')); expect(await b.get('!!__net.wire.slow')).toBe(false); expect(await b.get('__net.finder')).toBe(null); quiet(a, b);
+  }, 90000);
+  it('says so when nobody can be connected any more today', async () => {
+    const c = await cloudServer([new URL(site.url).origin], [['pieces: 50', 'pieces: 0']]); clean.push(c.close); const bad = await badLine({ delay: 0, jitter: 0, loss: 0, cut: true }); clean.push(bad.close); const a = await open(setCloud(c.url) + bad.script); await toFriends(a); await a.until('__net.lobby?.room && __net.house.found'); const g = await open(setCloud(c.url) + bad.script, `#room=${await a.get('__net.lobby.room.code')}`);
+    await g.until(`__net.state === 'closed'`, 40000); expect(await g.text()).toMatch(/cannot pass on more matches today/); expect(await a.get('__net.house.friends')).toBe(0); quiet(a, g);
+  }, 60000);
+  it('goes on without the server: friends and strangers meet at the public places', async () => {
+    const pub = await broker(); clean.push(pub.close); const init = setPlaces([pub.url]) + `__places.cloud = 'http://127.0.0.1:9';`, a = await open(init), b = await open(init); for (const p of [a, b]) { await toFriends(p); await p.click('Find somebody'); } await a.until(TWO, 30000); await b.until(TWO); expect(await a.get('__net.lobby.room.code')).toBe(await b.get('__net.lobby.room.code'));
+  }, 60000);
+});

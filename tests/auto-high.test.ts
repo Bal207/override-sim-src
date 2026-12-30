@@ -4,11 +4,12 @@ import { Session } from '../src/core/session.ts';
 import { COMPACT_ROBOT, DEFAULT_ROBOT, DRIFT_ROBOT, driveGroups, problems } from '../src/core/robot.ts';
 import { IN } from '../src/core/field.ts';
 import { checkRoutine, exportCode, forAlliance, mend, mirrored } from '../src/core/routine.ts';
-import { defaults, makeSetup, revive, sample, setUpPair, setupProblem } from '../src/ui/store.ts';
+import { defaults, makeSetup, revive, setupProblem } from '../src/ui/store.ts';
+import { sample, setUpPair } from './author.ts';
 import { cleanRoutine } from '../server/play/check.ts';
 import { slim } from '../src/net/messages.ts';
 import { driftScore, highScore, pairSouth, pairWest, tankScore } from '../src/ui/high-score.ts';
-import { skillsScore } from '../src/ui/skills-score.ts';
+
 const mj = await load();
 for (const side of ['red', 'blue'] as const) it(`the high-score routine makes 60 points and the win point as ${side}`, () => {
   const rt = forAlliance(highScore, side), out: number[] = [];
@@ -26,12 +27,12 @@ it('the six-wheel tank makes 30 points, however it was placed', () => {
     s.match.start(); while (s.match.phase === 'auton') s.tick(); expect(s.match.score(true).red).toBe(30); expect(s.match.violations).toEqual([]); s.dispose();
   }
 }, 60000);
-it('are valid routines and new users have them', () => { for (const [r, c] of [[highScore, DEFAULT_ROBOT], [tankScore, tank], [driftScore, DRIFT_ROBOT], [pairWest, COMPACT_ROBOT], [pairSouth, COMPACT_ROBOT]] as const) { expect(checkRoutine(r, c)).toEqual([]); expect(mend(structuredClone(r))).toEqual(r); expect(sample).toContain(r); } });
+it('are valid routines and come back as they were saved', () => { for (const [r, c] of [[highScore, DEFAULT_ROBOT], [tankScore, tank], [driftScore, DRIFT_ROBOT], [pairWest, COMPACT_ROBOT], [pairSouth, COMPACT_ROBOT]] as const) { expect(checkRoutine(r, c)).toEqual([]); expect(mend(structuredClone(r))).toEqual(r); expect(sample).toContain(r); } });
 it('reaches a saved list once and changes nothing else in it', () => {
   const own = { name: 'Mine', start: { x: -60, y: -6, heading: 90 }, steps: [] }, { offered: _, ...old } = { ...defaults(), routines: [own, { ...own, name: 'Other' }], current: 1 };
-  const s = revive(structuredClone(old)); expect(s.routines.map(r => r.name)).toEqual(['Mine', 'Other', highScore.name, tankScore.name, driftScore.name, pairWest.name, pairSouth.name, skillsScore.name]); expect(s.routines[0]).toEqual(own); expect(s.current).toBe(1);
+  const s = revive(structuredClone(old)); expect(s.routines.map(r => r.name)).toEqual(['Mine', 'Other']); expect(s.routines[0]).toEqual(own); expect(s.current).toBe(1);
   s.routines.splice(2); expect(revive(structuredClone(s)).routines.map(r => r.name)).toEqual(['Mine', 'Other']); // deleted stays deleted
-  const same = revive({ ...structuredClone(old), routines: [{ ...own, name: highScore.name }] }); expect(same.routines).toEqual([{ ...own, name: highScore.name }, tankScore, driftScore, pairWest, pairSouth, skillsScore]);
+  const same = revive({ ...structuredClone(old), routines: [{ ...own, name: highScore.name }] }); expect(same.routines).toEqual([{ ...own, name: highScore.name }]);
 });
 for (const side of ['red', 'blue'] as const) it(`the drift tank makes 60 points and the win point as ${side}, however it was placed`, () => {
   const rt = forAlliance(driftScore, side), out: number[] = [];

@@ -20,6 +20,11 @@ export class SwingPlan {
     this.x = best!.x; this.u = best!.u; this.ok = best!.ok; this.tune(m);
   }
   get time() { return (this.x.length - 1) * H; }
+  /** The same plan for a robot that stands a little beside where it was planned from. It eases over to the plan on the way, and ends `nudge` inches off it. */
+  bend(planned: Pose, from: Pose, nudge: XY = { x: 0, y: 0 }): SwingPlan {
+    const a = (90 - planned.heading) * D, e = wrap((planned.heading - from.heading) * D), dx = from.x * IN + this.mid * Math.cos(a + e) - planned.x * IN - this.mid * Math.cos(a), dy = from.y * IN + this.mid * Math.sin(a + e) - planned.y * IN - this.mid * Math.sin(a), n = this.x.length - 1;
+    return Object.assign(Object.create(SwingPlan.prototype), this, { x: this.x.map((q, k) => { const f = Math.min(1, k / (n * 0.85)), w = f * f * (3 - 2 * f); return [q[0] + dx * (1 - w) + nudge.x * IN * w, q[1] + dy * (1 - w) + nudge.y * IN * w, q[2] + e * (1 - w), q[3], q[4], q[5]] as State; }) });
+  }
   at(t: number): State { const u = clamp(t / H, 0, this.x.length - 1), i = Math.min(Math.floor(u), this.x.length - 2), f = u - i, a = this.x[i], b = this.x[i + 1]; return a.map((q, j) => q + (b[j] - q) * f) as State; }
   private gains: number[][][] = []; // left and right push for each of the six states, every `H` seconds, and last the ones that hold the pose
   /** Feedback that brings the robot back to the plan: a Riccati sweep along it. `q` weighs x, y, heading and the three speeds, `r` a full push. */

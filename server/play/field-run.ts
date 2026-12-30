@@ -7,13 +7,13 @@ import { PAUSE, Packer, Teller, type FromServer, type ToServer } from '../../src
 import { Picture } from '../../src/worker/picture.ts';
 import type { FromWorker, Setup } from '../../src/worker/protocol.ts';
 
-export type ToField = { t: 'start' } | { t: 'input'; robot: number; m: Extract<ToServer, { t: 'pad' | 'load' | 'sleeve' }> } | { t: 'hand'; robot: number; level: Level | null } | { /** one person needs everything told again */ t: 'greet'; robot: number } | { /** somebody needs a whole frame */ t: 'whole' };
+export type ToField = { t: 'start' } | { t: 'input'; robot: number; m: Extract<ToServer, { t: 'pad' | 'load' | 'sleeve' | 'bring' }> } | { t: 'hand'; robot: number; level: Level | null } | { /** one person needs everything told again */ t: 'greet'; robot: number } | { /** somebody needs a whole frame */ t: 'whole' };
 export type FromField = { t: 'ready'; m: Extract<FromWorker, { t: 'ready' }> } | { t: 'frame'; step: Uint8Array | null; whole: Uint8Array | null } | { t: 'text'; robot: number; /** may be left out if it is told again in full later */ status: boolean; text: string } | { t: 'done' } | { t: 'load'; share: number; late: number };
 /** The thread that a match runs on: a Node worker for the server, a web worker in the browser of whoever made the room. */
 export interface Thread { post(m: FromField, tr?: ArrayBuffer[]): void; hear(f: (m: ToField) => void): void }
 /** Runs one match and never returns. `always`: every picture is a whole one, for lines that lose some and are thinned out later. */
 export async function runField(mj: MainModule, setup: Setup, { post, hear }: Thread, always = false): Promise<never> {
-const v = setup.variation, s = new Session(mj, { kind: setup.kind, objects: setup.objects, seed: setup.seed, jitter: v ? v.objectsMm / 1000 : 0, poseJitter: v ? { inches: v.inches, deg: v.deg } : undefined, fieldCentric: setup.fieldCentric, practice: 'driver', skipAuton: setup.skipAuton,
+const v = setup.variation, s = new Session(mj, { game: setup.game, kind: setup.kind, objects: setup.objects, seed: setup.seed, jitter: v ? v.objectsMm / 1000 : 0, poseJitter: v ? { inches: v.inches, deg: v.deg } : undefined, fieldCentric: setup.fieldCentric, antiTip: setup.antiTip, practice: 'driver', skipAuton: setup.skipAuton,
   entries: setup.robots.map(r => ({ config: r.config, alliance: r.alliance, x: r.start.x * IN, y: r.start.y * IN, heading: r.start.heading, driver: r.driver, ai: r.ai, routine: r.routine, autonAi: r.autonAi })) });
 const pic = new Picture(s), pack = new Packer(), people = setup.robots.flatMap((r, i) => (r.driver === 'human' ? [i] : [])), tellers = people.map(() => new Teller());
 // A tap whose press and release arrive together still counts: `tapped` keeps the press until the physics has seen it.
@@ -25,7 +25,7 @@ hear(m => {
   if (m.t === 'start') s.match.start(); else if (m.t === 'hand') { held[m.robot] = tapped[m.robot] = heard[m.robot] = 0; s.handOver(m.robot, m.level); } else if (m.t === 'greet') { whole = true; tellers[people.indexOf(m.robot)]?.clear(); }
   else if (m.t === 'whole') whole = true;
   else if (m.t === 'input') {
-    if (taken(m.robot)) return; if (m.m.t === 'pad') { const i = m.robot, p = m.m.pad; tapped[i] |= p.buttons & ~held[i]; held[i] = p.buttons; s.pads[i] = { ...p, buttons: p.buttons | tapped[i] }; heard[i] = performance.now(); return; } if (s.match.phase === 'auton' || s.match.phase === 'pause') return; if (LOADERS[m.m.loader].alliance !== setup.robots[m.robot].alliance) return; // your own loaders only
+    if (taken(m.robot)) return; if (m.m.t === 'pad') { const i = m.robot, p = m.m.pad; tapped[i] |= p.buttons & ~held[i]; held[i] = p.buttons; s.pads[i] = { ...p, buttons: p.buttons | tapped[i] }; heard[i] = performance.now(); return; } if (s.match.phase === 'auton' || s.match.phase === 'pause') return; if (m.m.t === 'bring') { if (!s.sim.game) return; const no = s.play.load({ ...m.m.q, by: setup.robots[m.robot].alliance }); if (no) say(m.robot, { t: 'note', text: no }); return; } if (s.sim.game) return; if (LOADERS[m.m.loader].alliance !== setup.robots[m.robot].alliance) return; // your own loaders only
     if (m.m.t === 'sleeve') s.sim.sleeveUp[m.m.loader] = m.m.up; else { const no = s.match.load(m.m.loader, m.m.item, m.m.color, m.m.flip, m.m.grayUp); if (no) say(m.robot, { t: 'note', text: no }); }
   }
 });

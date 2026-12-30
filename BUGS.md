@@ -1,7 +1,7 @@
 # Bug report — Override Sim
 
 Date: 2026-12-24
-Scope: manual review of the project source (TypeScript/Node/browser code, multiplayer server, workers). No sub-agent tool exists in this environment, so the review was done directly in one pass.
+Scope: manual review of the project source (TypeScript/Node/browser code, multiplayer server, workers, physics and simulation modules). No sub-agent tool exists in this environment, so the review was done directly. A second pass covered physics and simulation code (findings 18-23).
 Status: **no source code was changed for this report**. Only this file was added.
 
 Earlier, before the request not to change anything, two edits were already made in the working tree (they are still uncommitted, see "Already changed in the working tree" at the end).
@@ -261,6 +261,108 @@ The C++ APIs are normally called with valid ports, so this is robustness rather 
 
 ---
 
+## Physics and simulation bugs (new pass)
+
+### 18. Added mechanism bodies make the robot heavier than its configured mass (High)
+**Files:** `src/core/parts.ts:33`, `src/core/mechs.ts:74`, `:112-113`, `:194`
+
+When a robot has added mechanisms (`c.mechs`), the chassis mass is reduced by the sum of `mechKg(m)` for every mechanism:
+
+```ts
+added = mechs.reduce((a, m) => a + mechKg(m), 0),
+kg = Math.max(1, c.massKg - moving * l.stageKg - claw - (c.roller.on ? 0.15 : 0) - added);
+```
+
+But `mechBodies()` gives the mechanism root body `kg * 0.7` (line 113), or overwrites the root to `kg` when there is no separate post (line 194), **and then adds the child bodies on top**: springs, rollers, fingers, belts, etc. Each child body has its own mass.
+
+The result is `sum(robotTree(c).bodies.kg) = c.massKg + sum(child body masses)` for every robot with a mechanism. This was checked with a script against the project presets:
+
+- `rollers` preset: 7.044 kg instead of 6.8 kg (+0.244 kg)
+- `top` preset: 7.036 kg (+0.236 kg)
+- `conveyor` preset: 8.027 kg (+1.227 kg, including the no-lift bug below)
+- `fork` preset: 7.012 kg (+0.212 kg)
+- `flipper` preset: 6.960 kg (+0.160 kg)
+- `wings` preset: 7.040 kg (+0.240 kg)
+
+**Impact:** robots with mechanisms accelerate and brake as if they were heavier than the mass set in the robot editor. The same wrong total mass is also used by `steady()`, `driftModel()` and tipping calculations.
+**Suggested fix:** make the mechanism body masses add up to exactly `mechKg(m)`. For example, set `root.kg = kg - sum(child body kg)` (or make the child bodies share the root mass by subtracting their mass from it), and use `kg` for the root only once. Add a check that `sum(robotTree(c).bodies.kg) === c.massKg`.
+
+### 19. Robots with no lift, and DR4B robots, have the wrong total mass (Medium)
+**Files:** `src/core/parts.ts:33`, `:80`, `:95`
+
+`moving` is `0` when `l.type === 'none'`, so the chassis mass is not reduced by a carriage mass. But `robotTree()` still always pushes a `carriage` body with `kg: l.stageKg` (line 95). For a robot with no lift this adds `l.stageKg` (default 0.55 kg) to every configuration.
+
+For a DR4B, `moving` is `3`, but the moving bodies are `arm1` (stageKg), `middle` (0.15 kg, line 80), `arm2` (stageKg) and `carriage` (stageKg). The 0.15 kg middle body is not subtracted from the chassis mass.
+
+Also confirmed with a script on the default robot (`massKg = 6.8`, `stageKg = 0.55`):
+
+- lift `none`: total 7.350 kg (+0.550 kg)
+- lift `dr4b`: total 6.950 kg (+0.150 kg)
+- lift `elevator`, `cascade`, `arm`, `fourbar`, `sixbar`: total 6.800 kg (correct)
+
+**Impact:** a robot with no lift is about 8% heavier than configured, and a DR4B has slightly wrong mass and centre of mass. Tipping, acceleration and lift-assist numbers are off.
+**Suggested fix:** either do not create a carriage body with lift mass when `l.type === 'none'`, or include it in the mass booked to the chassis (`moving` = 1 for none); and include the DR4B `middle` body mass in the mass bookkeeping (for example subtract `0.15` for `dr4b`).
+
+### 20. Lift assist and hold torque count only one stage of mass (Medium-Low)
+**File:** `src/core/sim.ts:46` (`RobotSim` constructor, `this.lifting`)
+
+```ts
+this.lifting = c.lift.assist * 9.81 * (c.lift.stageKg + (hasClaw(c) ? 0.35 : 0) + mechsOf(c).reduce((a, m) => a + (riding(c, m) ? mechKg(m) : 0), 0));
+```
+
+The code that builds the lift moves several bodies: for a cascade it moves `stage1` and `carriage` (two `stageKg` bodies), for an arm/four-bar/six-bar it moves the arm and the carriage (two `stageKg` bodies), and for a DR4B it moves three `stageKg` bodies plus the 0.15 kg middle body. `RobotSim` only counts one `stageKg`. The spring/band assist torque (and the lift hold torque it creates in `step()`) is therefore too small for every lift type except a one-stage elevator.
+
+**Impact:** configured lift assistance is weaker than requested. A robot with `assist = 1` still has the motor carrying part of the lift weight, and heavy lifts sag or drop when the motor is not holding position.
+**Suggested fix:** compute the moving mass from the same list of bodies that `robotTree()` creates (the sum of `kg` for the lift stages, carriage, arm bars, claw and riding mechanisms), and use that mass for `this.lifting`.
+
+---
+
+### 21. Built-in drift and odometry use an internal IMU even when the robot has no IMU sensor (Suspected, Medium-Low)
+**Files:** `src/core/sim.ts:44-45`, `:49` (`get imu`), `src/core/routine.ts:84`, `src/core/drift.ts:21` (`driftProblem`)
+
+`RobotSim` always creates at least one internal IMU state:
+
+```ts
+const n = Math.max(1, c.sensors.filter(x => x.kind === 'imu').length);
+this.imus = Array.from({ length: n }, ...);
+```
+
+and `updateImu()` updates it every tick. `Odometry` (used by every built-in routine and AI pose estimate) reads `r.imu.rotation`, and `Drifter` (drift and swing paths) reads `r.imu.rotation` too. `driftProblem()` only checks for a sideways tracking wheel, not for an IMU sensor.
+
+**Impact:** if the user removes the Inertial sensor from the robot, built-in routines, drift controller and computer players still get heading from the hidden internal IMU, with normal drift and scale error. Robot code (PROS) does not see that IMU, so the simulation and the real robot may disagree about whether heading is available.
+**Suggested fix:** either require an IMU sensor in `driftProblem()`/routine checks (and fall back to wheel-derived heading or fail), or only update `this.imus` from configured IMU sensors and expose a clear "no IMU" state.
+
+### 22. `outline.front` ignores wheels that stick out in front of the frame (Suspected, Low)
+**File:** `src/core/robot.ts:177-179` (`outline`)
+
+`outline()` extends `tail` to the rearmost wheel edge:
+
+```ts
+tail = Math.min(-front, ...wheels(c).map(k => k.x - k.r * Math.abs(Math.cos(k.angle)) - 0.012 * Math.abs(Math.sin(k.angle))))
+```
+
+but `front` is only `frame.lengthIn * IN / 2`. Checked with a temporary script on the default frame (`frame.lengthIn = 12.2 in`, so frame front = 0.1549 m):
+
+- X-drive (`x`, `x6`): wheel front = 0.1678 m (+0.0129 m past `outline.front`); `outline.tail` is -0.1678 m.
+- Mecanum drive: wheel front = 0.1810 m (+0.0261 m past `outline.front`); `outline.tail` is -0.1556 m.
+- Tank drive (`tank6`): wheel front = 0.1530 m, which is inside the frame front (OK).
+
+**Impact:** start checks (`blocked` in `src/core/start.ts`), front mechanism placement (`edgeOf` in `src/core/mechs.ts:89` only adds wheel extent for a toggle mechanism) and swing/pilot clearance boxes use the too-short front, so they can say the robot is clear when a wheel is 13-26 mm outside the box. This is small, but it can affect wall and object contact at the start.
+**Suggested fix:** compute `front = Math.max(frameFront, ...wheels(c).map(k => k.x + k.r * Math.abs(Math.cos(k.angle)) + 0.012 * Math.abs(Math.sin(k.angle))))`, or derive front and tail from the same wheel extent calculation.
+
+### 23. Off-field pin split checks only the x coordinate (Suspected, Low)
+**File:** `src/core/match.ts:23`
+
+```ts
+const out = (o: { q: number }) => Math.abs(sim.data.qpos[o.q]) > 1.9
+```
+
+This decides which pins are off-field stock and therefore go into the preload/load pools. It checks only x for both pins and cups (`cups` at line 27). The later aside test `off()` (line 27) checks both x and y with `Math.max(...) > HALF + 0.05`, so current data works: all off-field stock pins have `|x| > 2.25`, and the skills-parked and bare pins at `y > 2.5` are added to `aside` by the `off()` loop. But any off-field pin or cup at `|x| <= 1.9` and `|y| > 1.8` would be treated as on-field stock and could enter the alliance preload/load pools.
+**Impact:** fragile data-dependent classification; future layout changes can silently put waiting pins into match loads.
+**Suggested fix:** give waiting stock an explicit location/role check instead of using the x threshold for classification. Do not simply swap `out()` for `off()`: the skills-parked pins at `y > 2.5` would then pass the test and be split into red/blue by x sign. Exclude the skills park strip (or mark those pieces explicitly) when building `alliancePins`/`cups` and `pre`, and use one `inField()` helper for on-field tests.
+
+---
+
 ## Already changed in the working tree (before "don't change anything")
 
 These edits were made earlier and remain uncommitted:
@@ -276,9 +378,11 @@ These edits were made earlier and remain uncommitted:
 
 ## Not reviewed in depth
 
-This pass read all of `src/ui/` (including `scene.ts`, `main.ts`, `editor.ts`, `tune.ts`, `cad.ts`, `shape.ts`, `vex.ts`, `vex-serial.ts`, `dom.ts`, `theme.ts`, `awp.ts`), `src/net/*`, `src/worker/*`, `server/play/*`, `server/main.ts`, `server/build.ts`, `server/program.ts`, `src/core/referee.ts`, `src/core/drift.ts`, `src/core/plan.ts`, `src/core/sensors.ts`, and the runtime files `runtime/kernel.cpp`, `runtime/devices.cpp`, `runtime/aivision.cpp`, `runtime/lcd.cpp`, `runtime/kernel.hpp`, `runtime/prelude.h`. The tool scripts `tools/go-online.mjs` and `tools/thin_vex.mjs` were also read.
+Earlier passes read all of `src/ui/` (including `scene.ts`, `main.ts`, `editor.ts`, `tune.ts`, `cad.ts`, `shape.ts`, `vex.ts`, `vex-serial.ts`, `dom.ts`, `theme.ts`, `awp.ts`), `src/net/*`, `src/worker/*`, `server/play/*`, `server/main.ts`, `server/build.ts`, `server/program.ts`, `src/core/referee.ts`, `src/core/drift.ts`, `src/core/plan.ts`, `src/core/sensors.ts`, and the runtime files `runtime/kernel.cpp`, `runtime/devices.cpp`, `runtime/aivision.cpp`, `runtime/lcd.cpp`, `runtime/kernel.hpp`, `runtime/prelude.h`. The tool scripts `tools/go-online.mjs` and `tools/thin_vex.mjs` were also read.
 
-These parts were not read line by line in this pass and may contain more bugs:
-- Core simulation and geometry modules: `src/core/blocks.ts`, `src/core/model.ts`, `src/core/motor.ts`, `src/core/path.ts`, `src/core/presets.ts`, `src/core/scoring.ts`, `src/core/shortcuts.ts`, `src/core/steady.ts`, `src/core/swing.ts`, `src/core/mechsim.ts`, `src/core/parts.ts` (some were read in the earlier pass before this summary).
-- `src/core/layout.json`, `src/core/shapes.json`, `src/ui/style.css`, `src/ui/occt.d.ts`, `src/worker/step.worker.ts`, `src/worker/picture.ts` (only skimmed).
-- `examples/` PROS headers and example programs, `tests/` other than the targeted AI tests, and the Python export scripts in `tools/`.
+This physics pass also read: `src/core/sim.ts`, `src/core/motor.ts`, `src/core/model.ts`, `src/core/hand.ts`, `src/core/mechsim.ts`, `src/core/parts.ts`, `src/core/field.ts`, `src/core/steady.ts`, `src/core/swing.ts`, `src/core/drift.ts`, `src/core/path.ts`, `src/core/sensors.ts`, `src/core/device.ts`, `src/core/session.ts`, `src/core/match.ts`, `src/core/start.ts`, `src/core/scoring.ts`, `src/core/mechs.ts`, `src/core/blocks.ts`, `src/core/robot.ts`, `src/core/knobs.ts`, `src/core/routine.ts` (drive helpers and odometry), `src/core/referee.ts`, `tools/export_cad.py`, `tools/export_layout.py`, `tools/export_parts.py`, `tools/export_vex.py`, and `tests/physics.test.ts`. The mass numbers in findings 18 and 19 were checked with a temporary script that imported `robotTree`/`mechBodies` and compared the body mass sum with `massKg`; the script was deleted.
+
+These parts were not read line by line and may contain more bugs:
+- `src/core/layout.json` and `src/core/shapes.json` were inspected via scripts and their consumers, not checked entry by entry.
+- `src/ui/style.css`, `src/ui/occt.d.ts`, `src/worker/step.worker.ts`, `src/worker/picture.ts` (only skimmed).
+- `examples/` PROS headers and example programs, and `tests/` other than `tests/physics.test.ts` and the targeted AI tests.

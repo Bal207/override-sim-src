@@ -57,7 +57,7 @@ static void out(int8_t p, int mode, double v, double vel = 0) { auto& c = cfg(p)
 #define NEEDF(p) if (!mot(p)) return PROS_ERR_F
 namespace c { extern "C" {
 int32_t motor_brake(int8_t p) { NEED(p); out(p, cfg(p).brake, 0); return 1; }
-int32_t motor_move_voltage(int8_t p, const int32_t mv) { NEED(p); int lim = cfg(p).mVLimit ? cfg(p).mVLimit * 1000 : 12000; int v = std::clamp(mv, -lim, lim); if (!v) return motor_brake(p); out(p, 3, v * sgn(p)); return 1; }
+int32_t motor_move_voltage(int8_t p, const int32_t mv) { NEED(p); int l = std::abs(cfg(p).mVLimit), lim = !l ? 12000 : l <= 12 ? l * 1000 : l; /* the documentation says volts, its example passes millivolts */ int v = std::clamp(mv, -lim, lim); if (!v) return motor_brake(p); out(p, 3, v * sgn(p)); return 1; }
 int32_t motor_move(int8_t p, int32_t v) { return motor_move_voltage(p, std::clamp(v, -127, 127) * 12000 / 127); }
 int32_t motor_move_velocity(int8_t p, const int32_t v) { NEED(p); cfg(p).targetVel = v; if (!v) return motor_brake(p); out(p, 4, v / scale(p) * sgn(p)); return 1; }
 int32_t motor_move_absolute(int8_t p, double pos, const int32_t v) { NEED(p); auto& c = cfg(p); c.targetPos = pos; c.targetVel = v; out(p, 5, (fromUnits(p, pos) * sgn(p) + c.offset) / scale(p), std::abs(v) / scale(p)); return 1; }
@@ -199,7 +199,7 @@ double optical_get_integration_time(uint8_t p) { return st().opt[p].integ; } int
 #define DST(e) if (!on(p > 0 && p < 22 && st().dist[p].present, "Distance sensor", p)) return e; auto& d = st().dist[p]
 int32_t distance_get(uint8_t p) { DST(PROS_ERR); return d.mm; } int32_t distance_get_confidence(uint8_t p) { DST(PROS_ERR); return d.conf; } int32_t distance_get_object_size(uint8_t p) { DST(PROS_ERR); return d.size; } double distance_get_object_velocity(uint8_t p) { DST(PROS_ERR_F); return d.vel; }
 int32_t rotation_get_position(uint8_t p) { return Rotation((int8_t)p).get_position(); } int32_t rotation_get_velocity(uint8_t p) { return Rotation((int8_t)p).get_velocity(); } int32_t rotation_get_angle(uint8_t p) { return Rotation((int8_t)p).get_angle(); } int32_t rotation_set_position(uint8_t p, int32_t v) { return Rotation((int8_t)p).set_position(v); } int32_t rotation_reset_position(uint8_t p) { return rotation_set_position(p, 0); } int32_t rotation_reset(uint8_t p) { return rotation_set_position(p, 0); } int32_t rotation_set_data_rate(uint8_t, uint32_t) { return 1; }
-int32_t rotation_set_reversed(uint8_t p, bool v) { st().rot[p].rev = v; return 1; } int32_t rotation_reverse(uint8_t p) { st().rot[p].rev ^= true; return 1; } int32_t rotation_init_reverse(uint8_t p, bool v) { return rotation_set_reversed(p, v); } int32_t rotation_get_reversed(uint8_t p) { return st().rot[p].rev; }
+int32_t rotation_set_reversed(uint8_t p, bool v) { if (p < 1 || p > 21) { errno = ENXIO; return PROS_ERR; } st().rot[p].rev = v; return 1; } int32_t rotation_reverse(uint8_t p) { if (p < 1 || p > 21) { errno = ENXIO; return PROS_ERR; } st().rot[p].rev ^= true; return 1; } int32_t rotation_init_reverse(uint8_t p, bool v) { return rotation_set_reversed(p, v); } int32_t rotation_get_reversed(uint8_t p) { if (p < 1 || p > 21) { errno = ENXIO; return PROS_ERR; } return st().rot[p].rev; }
 }}
 // ---- Vision sensor: patches of colour are matched to signatures by the direction of their (u, v) colour ----
 static vision_signature_s_t sigs[23][8]; static uint16_t codes[23][8]; static int nCodes[23];
@@ -247,14 +247,14 @@ bool Imu::is_calibrating() const { busy(); return st().now < st().imu[_port].cal
 imu_orientation_e_t Imu::get_physical_orientation() const { return E_IMU_Z_UP; }
 // ---------------- rotation, distance, GPS ----------------
 Rotation::Rotation(const std::int8_t p) : Device((std::uint8_t)std::abs(p), DeviceType::rotation) { if (p < 0) st().rot[std::abs(p)].rev = true; }
-static sim::RotIn* rt(int p) { busy(); if (!st().rot[p].present) { errno = ENODEV; if (st().now) sim::warn_once("Rotation sensor on port " + std::to_string(p) + " is not on the simulated robot."); return nullptr; } return &st().rot[p]; }
+static sim::RotIn* rt(int p) { busy(); int a = std::abs(p); if (a < 1 || a > 21 || !st().rot[a].present) { errno = ENODEV; if (st().now) sim::warn_once("Rotation sensor on port " + std::to_string(p) + " is not on the simulated robot."); return nullptr; } return &st().rot[a]; }
 I32 Rotation::reset() { return reset_position(); } I32 Rotation::set_data_rate(std::uint32_t) const { return 1; }
 I32 Rotation::get_position() const { auto* r = rt(_port); return r ? (I32)((r->cdeg - r->offset) * (r->rev ? -1 : 1)) : PROS_ERR; }
 I32 Rotation::set_position(I32 v) const { auto* r = rt(_port); if (!r) return PROS_ERR; r->offset = r->cdeg - v * (r->rev ? -1 : 1); return 1; }
 I32 Rotation::reset_position() const { return set_position(0); }
 I32 Rotation::get_velocity() const { auto* r = rt(_port); return r ? (I32)(r->vel * (r->rev ? -1 : 1)) : PROS_ERR; }
 I32 Rotation::get_angle() const { auto* r = rt(_port); return r ? (I32)(mod360(r->cdeg / 100 * (r->rev ? -1 : 1)) * 100) : PROS_ERR; }
-I32 Rotation::set_reversed(bool v) const { st().rot[_port].rev = v; return 1; } I32 Rotation::reverse() const { st().rot[_port].rev ^= true; return 1; } I32 Rotation::get_reversed() const { return st().rot[_port].rev; }
+I32 Rotation::set_reversed(bool v) const { int a = std::abs(_port); if (a < 1 || a > 21) { errno = ENXIO; return PROS_ERR; } st().rot[a].rev = v; return 1; } I32 Rotation::reverse() const { int a = std::abs(_port); if (a < 1 || a > 21) { errno = ENXIO; return PROS_ERR; } st().rot[a].rev ^= true; return 1; } I32 Rotation::get_reversed() const { int a = std::abs(_port); if (a < 1 || a > 21) { errno = ENXIO; return PROS_ERR; } return st().rot[a].rev; }
 static sim::DistIn* ds(int p) { busy(); if (!st().dist[p].present) { errno = ENODEV; if (st().now) sim::warn_once("Distance sensor on port " + std::to_string(p) + " is not on the simulated robot."); return nullptr; } return &st().dist[p]; }
 Distance::Distance(const std::uint8_t p) : Device(p, DeviceType::distance) {}
 I32 Distance::get() { auto* d = ds(_port); return d ? d->mm : PROS_ERR; } I32 Distance::get_distance() { return get(); }

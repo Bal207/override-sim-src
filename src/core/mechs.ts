@@ -1,10 +1,11 @@
 // Mechanisms a robot can carry besides its built-in claw and toggle roller: intakes, conveyors, forks, clamps, pushers and
 // wings. Each becomes bodies, joints and solid shapes, so pieces are moved by contact and friction and by nothing else.
 import { IN, TOGGLE_Z } from './field.ts';
-import { HAND, hasClaw, isArm, liftKin, outline, ratedRpm, wheels, type MotorDef, type RobotConfig } from './robot.ts';
+import { HAND, bandForce, clawAir, hasClaw, holonomic, ratchetOpens, isArm, liftKin, outline, ratedRpm, wheels, type MotorDef, type RobotConfig } from './robot.ts';
 import type { Body, Geom, Joint, RobotTree } from './parts.ts';
+import type { MechPlugin } from '../games/mech.ts';
 
-export type MechType = 'side' | 'intake' | 'conveyor' | 'fork' | 'claw' | 'flipper' | 'pusher' | 'wing' | 'toggle';
+export type MechType = 'side' | 'intake' | 'conveyor' | 'fork' | 'claw' | 'flipper' | 'pusher' | 'wing' | 'toggle' | 'bar' | 'vee' | 'cradle' | 'posts' | 'rest' | 'guide' | /** brought along by a game, see addMechType */ `${string}:${string}`;
 export type Side = 'front' | 'back' | 'left' | 'right';
 export type Turn = 'none' | 'pitch' | 'roll';
 export type Rubber = '30A' | '45A' | '60A';
@@ -17,12 +18,14 @@ export interface Mechanism {
   /** Inches: where a held piece is, out from the frame's edge and to the left; and the height of the part that touches it. */ out: number; side: number; up: number;
   power: 'motor' | 'piston'; motors: MotorDef[]; ratio: number; adi: string;
   turn: Turn; turnBy: 'motor' | 'piston'; turnMotor: MotorDef; turnRatio: number; turnAdi: string; /** degrees at the start of a match, and turned */ rest: number; turned: number;
-  /** A piston that moves the two sides of an intake apart. */ spread: boolean; spreadAdi: string;
+  /** A piston that moves the two sides of an intake apart. */ spread: boolean; spreadAdi: string; /** Side rollers only: turning them outward also opens the two sides, through a ratchet. Left out when not. */ ratchet?: true;
   rubber: Rubber; keys: { a: Key; b: Key; turn: Key; spread: Key }; set: Record<string, number>;
 }
 export interface Field { key: string; label: string; unit: string; lo: number; hi: number; step: number; def: number; about?: string }
 export interface MechSpec { name: string; about: string; fields: Field[]; /** what drives it */ power: ('motor' | 'piston')[]; turns: Turn[]; /** has rubber wheels */ rubber: boolean; /** can a piston move its sides apart */ spreads: boolean; /** keeps hold of a piece */ holds: boolean;
-  /** names of what the first two buttons do */ does: [string, string?]; out: number; up: number; ratio: number; upHi?: number; outLo?: number }
+  /** names of what the first two buttons do */ does: [string, string?]; out: number; up: number; ratio: number; upHi?: number; outLo?: number; /** only offered in these games */ games?: string[]; /** where a new one goes on this robot */ place?(c: RobotConfig): Side; /** what it lines the robot up with; its place on the robot is given */ aligner?: 'goal' | 'loader' }
+/** Mechanisms that games bring along (src/games). Their type is written `game:name`. */ export const PLUGINS: Record<string, MechPlugin> = {};
+export function addMechType(type: `${string}:${string}`, p: MechPlugin) { PLUGINS[type] = p; MECHS[type] = p; }
 const F = (key: string, label: string, unit: string, lo: number, hi: number, step: number, def: number, about?: string): Field => ({ key, label, unit, lo, hi, step, def, about });
 const DIA = F('dia', 'Wheel size', 'in', 1.625, 4, 0.125, 2, 'VEX flex wheels come in 1.625, 2, 3 and 4 in.');
 const PUSH = F('push', 'Power when pushing out', '%', 20, 100, 5, 50);
@@ -45,7 +48,22 @@ export const MECHS: Record<MechType, MechSpec> = {
     fields: [F('long', 'Length', 'in', 3, 12, 0.5, 7), F('high', 'Height', 'in', 1, 6, 0.5, 3), F('angle', 'Swings out by', '°', 30, 160, 5, 90), F('force', 'Piston force', 'N', 5, 90, 5, 40), F('hinge', 'Hinge end (1 or -1)', '', -1, 1, 2, 1)] },
   toggle: { name: 'Toggle roller', about: 'A sprung roller at the height of the toggles. One press at a toggle turns it by one face.', power: ['motor'], turns: ['none'], rubber: false, spreads: false, holds: false, does: ['Turn one way', 'Turn the other way'], out: -0.6, up: 13.2, ratio: 1, outLo: -2, upHi: 15,
     fields: [F('wide', 'Roller length', 'in', 2, 10, 0.5, 4), F('mu', 'Roller grip', '', 0.3, 1.4, 0.05, 1.1)] },
+  bar: { name: 'Passive toggle bar', about: 'A fixed bar with a rubber cover, just above the middle of the toggles, without a motor. Drive into the wall at half speed or more and back off: that turns the toggle by one face. Too slow, and it only rocks.', power: [], turns: ['none'], rubber: false, spreads: false, holds: false, does: [''], out: 1.2, up: 13.75, ratio: 1, outLo: -2, upHi: 15,
+    fields: [F('wide', 'Bar length', 'in', 2, 14, 0.5, 8)], games: ['override'] },
+  // Aligners. `out` is where the middle of the goal or of the loader's bore ends up, so that it matches the claw.
+  vee: { name: 'V goal aligner', about: 'Two straight arms in a V, low in front. The goal slides along them to the middle, and the robot stops with the claw above it.', power: [], turns: ['none'], rubber: false, spreads: false, holds: false, does: [''], out: 3.15, up: 0.85, ratio: 1, outLo: 2.9, upHi: 1.6,
+    fields: [F('angle', 'Angle between the arms', '°', 60, 120, 5, 90, 'Wide catches a goal from further off to the side, narrow holds it better.'), F('long', 'Arm length', 'in', 3, 6, 0.25, 5)], games: ['override'] },
+  cradle: { name: 'Curved goal aligner', about: 'A curved plate that fits round the goal. The robot can arrive at an angle, and can turn while it stays centred.', power: [], turns: ['none'], rubber: false, spreads: false, holds: false, does: [''], out: 3.15, up: 0.85, ratio: 1, outLo: 2.9, upHi: 1.6,
+    fields: [F('wrap', 'Goes round by, each side', '°', 45, 90, 5, 70), F('lead', 'Lead-in length', 'in', 0, 2.5, 0.25, 1.75, 'Straight ends that point outward and guide the goal in.')], games: ['override'] },
+  posts: { name: 'Standoff goal aligner', about: 'Two standoffs that the goal comes to rest between. Small and out of the way of pins, but it catches the goal only when the robot is less than 2 in off to the side.', power: [], turns: ['none'], rubber: false, spreads: false, holds: false, does: [''], out: 3.15, up: 0.85, ratio: 1, outLo: 2.9, upHi: 1.6,
+    fields: [F('angle', 'Angle between them, seen from the goal', '°', 60, 140, 5, 100)], games: ['override'] },
+  rest: { name: 'Flat goal stop', about: 'A straight bar that touches the bottom of the goal. It sets the distance, not the side, so the driver has to line up left and right.', power: [], turns: ['none'], rubber: false, spreads: false, holds: false, does: [''], out: 3.15, up: 0.85, ratio: 1, outLo: 2.9, upHi: 1.6,
+    fields: [F('wide', 'Width', 'in', 3, 14, 0.5, 9)], games: ['override'] },
+  guide: { name: 'Match loader aligner', about: 'Two plates high up that the match loader slides between. The robot ends up straight in front of it, at the right distance.', power: [], turns: ['none'], rubber: false, spreads: false, holds: false, does: [''], out: 3.15, up: 10.75, ratio: 1, outLo: 2.9, upHi: 13,
+    fields: [F('gap', 'Space between the plates', 'in', 3.9, 4.5, 0.05, 4, 'The loader is 3.8 in wide.'), F('lead', 'Lead-in length', 'in', 0.5, 3, 0.25, 1.75)], games: ['override'] },
 };
+/** Fixed parts that line the robot up with a goal or a match loader. */
+export const aligner = (t: MechType) => t === 'vee' || t === 'cradle' || t === 'posts' || t === 'rest' || t === 'guide' || !!MECHS[t]?.aligner;
 export const SIDES: [Side, string][] = [['front', 'Front'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right']];
 /** How stiffly one side of an intake gives way, rubber and arm together, N/m, and how well it grips plastic. Estimates: VEX publishes the hardness only. */
 export const RUBBER: Record<Rubber, { k: number; mu: number; name: string }> = { '30A': { k: 700, mu: 1.2, name: 'Soft, 30A' }, '45A': { k: 1200, mu: 1.05, name: 'Medium, 45A' }, '60A': { k: 2200, mu: 0.9, name: 'Firm, 60A' } };
@@ -54,12 +72,14 @@ export const MAX_MECHS = 6;
 export const CLEAR = 3.1;
 export const mechsOf = (c: RobotConfig): Mechanism[] => c.mechs ?? [];
 export const val = (m: Mechanism, key: string) => m.set[key] ?? MECHS[m.type].fields.find(f => f.key === key)!.def;
+/** Its two sides can move apart. */ export const opensUp = (m: Mechanism) => m.spread || !!m.ratchet;
+/** Pull of the rubber bands on each side of ratchet rollers, N/m: little enough for a 5.5 W motor to open them. */ export const RATCHET_BANDS = 900;
 export const clampy = (t: MechType) => t === 'claw' || t === 'flipper';
 export const rollers = (t: MechType) => t === 'side' || t === 'intake' || t === 'conveyor';
 const small = (port: number): MotorDef => ({ port, cartridge: 200, half: true });
 export function newMech(type: MechType, id: number, o: Partial<Mechanism> = {}): Mechanism {
   const s = MECHS[type], flip = type === 'flipper', ahead = o.on === 'lift' && s.holds && type !== 'intake' ? CLEAR : s.out;
-  return { id, type, name: s.name, on: 'chassis', at: type === 'toggle' ? 'back' : type === 'wing' ? 'left' : 'front', out: ahead, side: 0, up: s.up, power: s.power[0] ?? 'motor', motors: s.power[0] === 'motor' ? [small(1)] : [], ratio: s.ratio, adi: 'B',
+  return { id, type, name: s.name, on: 'chassis', at: type === 'toggle' || type === 'bar' ? 'back' : type === 'wing' ? 'left' : 'front', out: ahead, side: 0, up: s.up, power: s.power[0] ?? 'motor', motors: s.power[0] === 'motor' ? [small(1)] : [], ratio: s.ratio, adi: 'B',
     turn: flip ? 'roll' : 'none', turnBy: 'motor', turnMotor: small(1), turnRatio: 0.5, turnAdi: 'C', rest: 0, turned: flip ? 180 : 90, spread: type === 'conveyor', spreadAdi: 'D', rubber: '45A', keys: { a: '', b: '', turn: '', spread: '' }, ...o, set: { ...Object.fromEntries(s.fields.map(f => [f.key, f.def])), ...o.set } };
 }
 // ---------- what it uses ----------
@@ -68,10 +88,10 @@ export const usesPiston = (m: Mechanism) => MECHS[m.type].power.length > 0 && m.
 export const mechMotors = (c: RobotConfig) => mechsOf(c).flatMap(m => [...(usesMotor(m) ? m.motors.map(def => ({ role: m.name, def, drive: false })) : []), ...(m.turn !== 'none' && m.turnBy === 'motor' ? [{ role: `${m.name} turn`, def: m.turnMotor, drive: false }] : [])]);
 export const mechPistons = (c: RobotConfig): [string, string][] => mechsOf(c).flatMap(m => [...(usesPiston(m) ? [[m.adi, m.name]] : []), ...(m.turn !== 'none' && m.turnBy === 'piston' ? [[m.turnAdi, `${m.name} turn`]] : []), ...(m.spread && MECHS[m.type].spreads ? [[m.spreadAdi, `${m.name} opening`]] : [])] as [string, string][]);
 /** Buttons in use: button, mechanism, what it does. */
-export const mechKeys = (m: Mechanism): [keyof Mechanism['keys'], string][] => { const s = MECHS[m.type]; return [...(s.does[0] ? [['a', s.does[0]]] : []), ...(s.does[1] ? [['b', s.does[1]]] : []), ...(m.turn !== 'none' ? [['turn', m.type === 'flipper' ? 'Turn over' : 'Turn']] : []), ...(m.spread && s.spreads ? [['spread', 'Open or close']] : [])] as [keyof Mechanism['keys'], string][]; };
+export const mechKeys = (m: Mechanism): [keyof Mechanism['keys'], string][] => { const s = MECHS[m.type]; return PLUGINS[m.type]?.buttons ?? [...(s.does[0] ? [['a', s.does[0]]] : []), ...(s.does[1] ? [['b', s.does[1]]] : []), ...(m.turn !== 'none' ? [['turn', m.type === 'flipper' ? 'Turn over' : 'Turn']] : []), ...(m.spread && s.spreads ? [['spread', 'Open or close']] : [])] as [keyof Mechanism['keys'], string][]; };
 /** Speed of the wheel surface with no load, in/s. */
 export const surfaceSpeed = (m: Mechanism) => (m.motors[0] ? ((ratedRpm(m.motors[0]) * 1.1 * m.ratio * Math.PI) / 60) * (m.type === 'toggle' ? 2.2 : val(m, 'dia')) : 0);
-export const mechKg = (m: Mechanism) => 0.14 + (usesMotor(m) ? m.motors.reduce((a, d) => a + (d.half ? 0.1 : 0.16), 0) : usesPiston(m) ? 0.05 : 0) + (m.turn === 'none' ? 0 : m.turnBy === 'motor' ? 0.1 : 0.05) + (m.type === 'conveyor' ? 0.2 : 0);
+export const mechKg = (m: Mechanism) => PLUGINS[m.type] ? PLUGINS[m.type].kg(m) : 0.14 + (usesMotor(m) ? m.motors.reduce((a, d) => a + (d.half ? 0.1 : 0.16), 0) : usesPiston(m) ? 0.05 : 0) + (m.turn === 'none' ? 0 : m.turnBy === 'motor' ? 0.1 : 0.05) + (m.type === 'conveyor' ? 0.2 : 0);
 
 // ---------- shape ----------
 type V = [number, number, number];
@@ -86,7 +106,7 @@ const partAt = (part: string, x: number, y: number, z: number, r: V = [0, 0, 0],
 /** Turn of each side: the way out points along +x of the mechanism's own frame. */
 export const sideYaw: Record<Side, number> = { front: 0, back: 180, left: 90, right: -90 };
 /** The frame a mechanism is laid out in: the middle of its edge of the robot, on the floor, with the lift down. */
-export function edgeOf(c: RobotConfig, at: Side, /** a toggle roller has to reach past wheels that stick out */ type?: MechType): V { const o = outline(c); return at === 'front' ? [type === 'toggle' ? Math.max(o.front, ...wheels(c).map(k => k.x + k.r * Math.abs(Math.cos(k.angle)) + 0.012 * Math.abs(Math.sin(k.angle)))) : o.front, 0, 0] : at === 'back' ? [o.tail, 0, 0] : at === 'left' ? [0, o.half, 0] : [0, -o.half, 0]; }
+export function edgeOf(c: RobotConfig, at: Side, /** a toggle roller has to reach past wheels that stick out */ type?: MechType): V { const o = outline(c); return at === 'front' ? [type === 'toggle' || type === 'bar' ? Math.max(o.front, ...wheels(c).map(k => k.x + k.r * Math.abs(Math.cos(k.angle)) + 0.012 * Math.abs(Math.sin(k.angle)))) : o.front, 0, 0] : at === 'back' ? [o.tail, 0, 0] : at === 'left' ? [0, o.half, 0] : [0, -o.half, 0]; }
 /** The carriage's own origin with the lift down, in the robot's frame. */
 function carriageAt(c: RobotConfig): V { if (!isArm(c.lift.type)) return [outline(c).front - 0.155, 0, outline(c).gripZ]; const [x, z] = liftKin(c).grip(0); return [x - HAND.x, 0, z - HAND.z]; }
 /** Mechanisms only ride on a lift that exists, and only at its front. */
@@ -130,6 +150,8 @@ export function mechBodies(c: RobotConfig, k: number): { bodies: Body[]; links: 
       geoms: [{ s: 'cyl', p: [0, 0, 0], d: [r, len, 0], look: wheels ? 'flex' : undefined, wheels, hit: true, extra: tyre }, { s: 'cyl', p: [0, 0, 0], d: [0.0032, shaft, 0], look: 'steel' }] });
     if (!main) links.push({ a: name, b: first, k: 1 });
   };
+  const plug = PLUGINS[m.type]; if (plug) plug.build({ c, m, k, name: n, v, half: outline(c).half, length: outline(c).front - outline(c).tail, edge, fix: (...q) => { g.push(...q); }, link: (a, b, k) => { links.push({ a, b, k }); },
+    body: (suffix, at, kg, geoms, joint, q = {}) => { const name = `${n}_${suffix}`, made = body(name, q.parent ?? n, q.parent ? at : rel(at), kg, geoms, joint && { ...joint, name }, q.quat); if (q.com) made.com = q.com; if (q.inertia) made.inertia = q.inertia; return name; } });
   switch (m.type) {
     case 'side': {
       const r = (v('dia') * IN) / 2, half = (v('gap') * IN) / 2, rows = Math.round(v('rows')), len = rows * 0.0165, ax = X + 0.008, back = X - 0.055, top = Z + len / 2 + 0.011, y = half + r, wide = y + 0.012;
@@ -138,8 +160,9 @@ export function mechBodies(c: RobotConfig, k: number): { bodies: Body[]; links: 
       ones.forEach((s, i) => {
         const bits: Geom[] = [b((from + ax) / 2, Y + s * y, top, ax - from + 0.022, 0.0127, 0.0127, { open: 1 }), stop ? b(back + 0.004, Y + s * y, (Z + top) / 2, 0.0127, 0.0127, top - Z + 0.012) : b(from, Y + s * (y + 0.024), top, 0.0127, 0.048, 0.0127), partAt('bearing', ax, Y + s * y, top + 0.0068, [90, 0, 0])];
         const d = m.motors[i] ?? m.motors[0]; if (i < m.motors.length) bits.push(motorAt(d, ax, Y + s * y, top + 0.0085, s > 0 ? [-90, 0, 90] : [-90, 0, -90])); else bits.push(partAt('gear24', ax, Y + s * y, top + 0.012, [90, 0, 0]));
-        roller(i, arm(s > 0, [ax, Y + s * y, Z], [0, s, 0], 0.08, bits, m.spread ? v('open') * IN : 0), [0, 0, 0], about(0, Math.PI / 2), r, len, rows, s > 0 ? -1 : 1, len + 0.03);
+        roller(i, arm(s > 0, [ax, Y + s * y, Z], [0, s, 0], 0.08, bits, opensUp(m) ? v('open') * IN : 0, m.ratchet ? RATCHET_BANDS / rub.k : 1), [0, 0, 0], about(0, Math.PI / 2), r, len, rows, s > 0 ? -1 : 1, len + 0.03);
       });
+      if (m.ratchet && stop) g.push(partAt('gear24', back + 0.012, Y, Z + 0.022, [90, 0, 0]), ...[0, 0.006].map(d => b(back + 0.012, Y, Z + 0.03 + d, 0.0025, wide * 1.6, 0.0025, { look: 'band', hit: false })));
       if (m.spread && stop) { g.push(partAt('cylinder', back - 0.01, Y, Z + 0.024, [0, 0, 90], { scale: [1, 0.6, 1] })); }
       break;
     }
@@ -187,11 +210,27 @@ export function mechBodies(c: RobotConfig, k: number): { bodies: Body[]; links: 
       const half = (v('wide') * IN) / 2; for (const s of ones) g.push(b(X - 0.015, Y + s * (half + 0.05), Z / 2 + 0.01, 0.0127, 0.0127, Z - 0.12)); g.push(b(X - 0.025, Y, Z - 0.05, 0.0127, half * 2 + 0.1, 0.0254));
       bodies.push({ name: n + '_arm', parent: n, p: [X, Y, Z], kg: 0.05, com: [0, 0, 0], inertia: [2e-5, 2e-5, 2e-5], joint: { name: n + '_arm', type: 'slide', axis: [-1, 0, 0], lo: 0, hi: 0.03, damping: 8, armature: 0.02, stiffness: 600 }, geoms: ones.map(s => b(-0.012, s * (half + 0.03), -0.01, 0.03, 0.004, 0.0254, { hit: false })) });
       first = n + '_r0'; bodies.push({ name: first, parent: n + '_arm', p: [0, 0, 0], kg: 0.1, com: [0, 0, 0], inertia: [4e-5, 5e-5, 4e-5], joint: { name: first, type: 'hinge', axis: [0, -1, 0], lo: 0, hi: 0, free: true, damping: 5e-4, armature: 0 },
-        geoms: [{ s: 'cyl', p: [0, 0, 0], d: [0.028, half * 2, 0], look: 'flex', wheels: Math.max(1, Math.round(half * 2 / 0.024)), hit: true, extra: `priority="2" friction="${v('mu')} .005 .0005" solref=".006 1"` }, { s: 'cyl', p: [0, 0, 0], d: [0.004, half * 2 + 0.08, 0], look: 'steel' }] });
+        geoms: [{ s: 'cyl', p: [0, 0, 0], d: [0.028, half * 2, 0], look: 'flex', wheels: Math.max(1, Math.round(half * 2 / 0.024)), hit: true, extra: `priority="2" friction="${v('mu')} .005 .0005" solref=".006 1"` }, { s: 'cyl', p: [0, 0, 0], d: [0.004, half * 2 + 0.08, 0], look: 'steel' }] }); break;
+    }
+    case 'bar': { // The rubber has to grip: a smooth bar cannot turn a three-sided toggle past the edge between two faces. Measured with 1.4 friction: one face for every push from half speed up, for bars 13.7 to 13.8 in. high.
+      const half = (v('wide') * IN) / 2, y = Math.min(half, 0.06), back = Math.min(-0.03, X - 0.06); for (const s of ones) g.push(b(back, Y + s * y, (Z + 0.07) / 2, 0.0127, 0.0127, Z - 0.07 + 0.0127, { open: -s as 1 }), b((back + X) / 2, Y + s * y, Z, X - back, 0.0064, 0.0127));
+      g.push(b(back, Y, Z - 0.05, 0.0127, y * 2, 0.0254), { s: 'cyl', p: [X, Y, Z], d: [0.0064, half * 2, 0], look: 'pad', hit: true, extra: 'priority="2" friction="1.4"' }); break;
+    }
+    case 'vee': case 'cradle': case 'posts': case 'rest': { // Round the foot of a goal, which is 71 mm in radius. All of it stays that far from the middle, so that the goal touches it just as the claw is above.
+      const R = 0.0728, T = 0.0064, H = 0.0127, slick = { look: m.type === 'cradle' ? 'pad' : 'beam', extra: 'friction=".15"' } as Partial<Geom>, plate = (x0: number, y0: number, x1: number, y1: number) => g.push(b((x0 + x1) / 2, Y + (y0 + y1) / 2, Z, Math.hypot(x1 - x0, y1 - y0), T, H, { ...slick, r: [0, 0, Math.atan2(y1 - y0, x1 - x0) / D] })), brace = (y: number, x: number) => { for (const s of ones) g.push(b((x - 0.03) / 2, Y + s * y, Z, x + 0.03, 0.0127, 0.0127, { hit: false })); };
+      if (m.type === 'vee') { const a = (v('angle') / 2) * D, L = v('long') * IN, e = R + T / 2, x0 = Math.max(-0.004, X - e / Math.sin(a)), y0 = (x0 - X + e / Math.sin(a)) * Math.tan(a); for (const s of ones) plate(x0, s * y0, x0 + L * Math.cos(a), s * (y0 + L * Math.sin(a))); brace(y0 + 0.4 * L * Math.sin(a), 0.4 * L * Math.cos(a)); }
+      else if (m.type === 'cradle') { const e = R + T / 2, wrap = v('wrap') * D, n = Math.max(3, Math.round(wrap / (12 * D))), at = (q: number): [number, number] => [X - (e / Math.cos(wrap / n / 2)) * Math.cos(q), (e / Math.cos(wrap / n / 2)) * Math.sin(q)], lead = v('lead') * IN, end = at(wrap), way = Math.min(Math.PI / 2 - wrap + 40 * D, 60 * D);
+        for (const s of ones) { for (let i = 0; i < n; i++) { const p = at((i * wrap) / n), q = at(((i + 1) * wrap) / n); plate(p[0], s * p[1], q[0], s * q[1]); } if (lead > 0.001) plate(end[0], s * end[1], end[0] + lead * Math.cos(way), s * (end[1] + lead * Math.sin(way))); } brace(at(45 * D)[1] + 0.004, at(45 * D)[0]); }
+      else if (m.type === 'posts') { const a = (v('angle') / 2) * D, q = 0.0095, e = R + q / 2, x = X - e * Math.cos(a), y = e * Math.sin(a); for (const s of ones) g.push(b(x, Y + s * y, Z, q, q, 0.0159, { look: 'steel', extra: 'friction=".15"', r: [0, 0, -s * a / D] })); brace(y, x); }
+      else { const x = X - R - T / 2, w = v('wide') * IN; g.push(b(x, Y, Z, T, w, H, { extra: 'friction=".15"' })); brace(w / 2 - 0.0064, Math.max(0, x)); } break;
+    }
+    case 'guide': { // The loader is 97 mm wide, and its front is 47.5 mm nearer to the robot than the middle of its bore.
+      const half = (v('gap') * IN) / 2 + 0.0016, back = X - 0.0475 - 0.0032, lead = v('lead') * IN, H = 0.0254, slick = { look: 'clear', extra: 'friction=".15"' } as Partial<Geom>, x1 = X - 0.012; reachTo(back, Z, onLift ? 0.028 /* between the uprights of a claw */ : half);
+      g.push(b(back - 0.0048, Y, Z, 0.0127, half * 2 + 0.0127, H, { extra: 'friction=".15"' })); for (const s of ones) g.push(b((back + x1) / 2, Y + s * half, Z, x1 - back, 0.0032, H, slick), b(x1 + (lead * Math.cos(35 * D)) / 2, Y + s * (half + (lead * Math.sin(35 * D)) / 2), Z, lead, 0.0032, H, { ...slick, r: [0, 0, s * 35] })); break;
     }
   }
   root.geoms = g.map(move);
-  if (stay.length) bodies.push({ name: n + '_post', parent, p: [edge[0] - o[0], edge[1] - o[1], edge[2] - o[2]], quat: yaw, kg: kg * 0.3, com: [pivot[0] - 0.03, Y, Z], inertia: [1e-4, 1e-4, 1e-4], geoms: stay }); else root.kg = kg;
+  if (stay.length) bodies.push({ name: n + '_post', parent, p: [edge[0] - o[0], edge[1] - o[1], edge[2] - o[2]], quat: yaw, kg: kg * 0.3, com: [pivot[0] - 0.03, Y, Z], inertia: [1e-4, 1e-4, 1e-4], geoms: stay }); else root.kg = kg; const lie = plug?.com?.(c, m); if (lie) root.com = rel(lie);
   return { bodies, links };
 }
 /** Furthest a sprung side moves out for a piece, metres. */
@@ -207,15 +246,15 @@ export function mechBoxes(c: RobotConfig, k: number): Box[] {
   }
   return out;
 }
-/** One box round all of it. */
-export const mechBox = (c: RobotConfig, k: number): Box => mechBoxes(c, k).reduce((a, q) => [a[0].map((v, i) => Math.min(v, q[0][i])) as V, a[1].map((v, i) => Math.max(v, q[1][i])) as V], [[9, 9, 9], [-9, -9, -9]] as Box);
+/** One box round all of it. Something that is not solid in the model gets a small one on its edge of the robot. */
+export const mechBox = (c: RobotConfig, k: number): Box => { const l = mechBoxes(c, k); if (!l.length) { const m = mechsOf(c)[k], [x, y] = edgeOf(c, sideOf(c, m)); l.push([[x - 0.001, y - 0.03, 0.05], [x + 0.001, y + 0.03, 0.11]]); } return l.reduce((a, q) => [a[0].map((v, i) => Math.min(v, q[0][i])) as V, a[1].map((v, i) => Math.max(v, q[1][i])) as V], [[9, 9, 9], [-9, -9, -9]] as Box); };
 /** The place in the robot's frame where mechanism k holds a piece when the lift is down and it is not turned, and how a piece starts there. */
 export function holdPoint(c: RobotConfig, k: number): V { const m = mechsOf(c)[k], e = edgeOf(c, sideOf(c, m)), h = spin(about(2, sideYaw[sideOf(c, m)] * D), holdLocal(m)); return [e[0] + h[0], e[1] + h[1], h[2]]; }
 /** How far the chassis is cut back for a piece, or for the goal under a piece on the lift. */
 const depth = (c: RobotConfig, m: Mechanism) => (m.type === 'intake' && m.turn === 'none' ? 0 : (riding(c, m) ? 0.074 : 0.056) - m.out * IN);
 /** Length in x and half width of the channel a recessed mechanism cuts into the chassis, by side. */
 export function channel(c: RobotConfig, side: 'front' | 'back'): { deep: number; half: number; y: number } | null {
-  let best: { deep: number; half: number; y: number } | null = null; mechsOf(c).forEach(m => { if (sideOf(c, m) !== side || m.type === 'toggle' || !MECHS[m.type].holds) return; const deep = depth(c, m); if (deep < 0.004) return; const half = Math.max(riding(c, m) ? 0.076 : 0, m.type === 'conveyor' ? (val(m, 'gap') * IN) / 2 + val(m, 'dia') * IN + 0.026 : m.type === 'side' ? (val(m, 'gap') * IN) / 2 + val(m, 'dia') * IN + 0.012 : 0.075); if (!best || deep > best.deep) best = { deep: Math.min(deep, 0.11), half, y: m.side * IN }; }); return best;
+  let best: { deep: number; half: number; y: number } | null = null; mechsOf(c).forEach(m => { if (sideOf(c, m) !== side || m.type === 'toggle' || m.type === 'bar' || PLUGINS[m.type] || !MECHS[m.type].holds) return; const deep = depth(c, m); if (deep < 0.004) return; const half = Math.max(riding(c, m) ? 0.076 : 0, m.type === 'conveyor' ? (val(m, 'gap') * IN) / 2 + val(m, 'dia') * IN + 0.026 : m.type === 'side' ? (val(m, 'gap') * IN) / 2 + val(m, 'dia') * IN + 0.012 : 0.075); if (!best || deep > best.deep) best = { deep: Math.min(deep, 0.11), half, y: m.side * IN }; }); return best;
 }
 // ---------- does it fit ----------
 /** Room the built-in parts take at the start. */
@@ -233,36 +272,54 @@ export function mechProblems(c: RobotConfig): string[] {
   if (l.length > MAX_MECHS) out.push(`The robot has ${l.length} added mechanisms. The simulator takes up to ${MAX_MECHS}.`);
   l.forEach((m, k) => {
     const s = MECHS[m.type], side = sideOf(c, m), deep = depth(c, m); if (usesMotor(m) && !m.motors.length) out.push(`${m.name} has no motor.`); if (m.type === 'conveyor' && !m.spread) out.push(`${m.name} needs the piston that opens it. Without it a piece tips over before it is between the belts.`);
-    if (s.holds && deep > 0.004) { if (side === 'left' || side === 'right') out.push(`${m.name} reaches into the side of the chassis, where the wheels are. Move it out.`); else if (deep > 0.11) out.push(`${m.name} reaches ${(deep / IN).toFixed(1)} in into the chassis. There is room for 4.3 in.`);
+    if (s.holds && !PLUGINS[m.type] && deep > 0.004) { if (side === 'left' || side === 'right') out.push(`${m.name} reaches into the side of the chassis, where the wheels are. Move it out.`); else if (deep > 0.11) out.push(`${m.name} reaches ${(deep / IN).toFixed(1)} in into the chassis. There is room for 4.3 in.`);
       else { const ch = channel(c, side)!, x0 = side === 'front' ? o.front - ch.deep : -9, x1 = side === 'front' ? 9 : o.tail + ch.deep; if (wheels(c).some(w => { const e = w.r * Math.abs(Math.cos(w.angle)) + 0.013 * Math.abs(Math.sin(w.angle)), h = 0.013 * Math.abs(Math.cos(w.angle)) + w.r * Math.abs(Math.sin(w.angle)); return w.x + e > x0 && w.x - e < x1 && Math.abs(w.y - ch.y) - h < ch.half - 0.004; })) out.push(`${m.name} runs into a wheel. Make its channel narrower, move it out, or move the wheel.`); } }
-    for (const [who, q] of builtinBoxes(c)) if (clash(shapes[k], [q])) out.push(`${m.name} and ${who} are in the same place.`);
+    if (!PLUGINS[m.type]) for (const [who, q] of builtinBoxes(c)) if (clash(shapes[k], [q])) out.push(`${m.name} and ${who} are in the same place.`);
     for (let j = 0; j < k; j++) if (meet(boxes[k], boxes[j]) && clash(shapes[k], shapes[j])) out.push(`${m.name} and ${l[j].name}${l[j].name === m.name ? ' (the other one)' : ''} are in the same place.`);
     if (boxes[k][0][2] < 0.001) out.push(`${m.name} reaches into the floor. Raise it by ${((0.003 - boxes[k][0][2]) / IN).toFixed(1)} in.`);
   }); return out;
 }
 /** Things that are legal but worth knowing. */
 export function notes(c: RobotConfig): string[] {
-  const out: string[] = [], l = mechsOf(c), used = new Map<string, string>();
-  if (!canToggle(c)) out.push('Nothing on this robot can turn a toggle. Toggles decide who gets the points of yellow pins, so add a toggle roller.');
-  if (!hasClaw(c) && !l.some(m => MECHS[m.type].holds)) out.push('Nothing on this robot can hold a pin or cup.');
+  const out: string[] = [], l = mechsOf(c), used = new Map<string, string>(), own = !c.game || c.game === 'override';
+  if (own && !canToggle(c)) out.push('Nothing on this robot can turn a toggle. Toggles decide who gets the points of yellow pins, so add a toggle roller.');
+  if (!hasClaw(c) && !l.some(m => MECHS[m.type].holds)) out.push(own ? 'Nothing on this robot can hold a pin or cup.' : 'Nothing on this robot can hold a game piece.');
   for (const m of l) {
     if (m.on === 'lift' && c.lift.type === 'none') out.push(`There is no lift, so ${m.name} sits on the chassis.`);
-    if (MECHS[m.type].holds && m.type !== 'conveyor' && !riding(c, m) && m.turn === 'none') out.push(`${m.name} cannot reach the top of a goal from the chassis. Put it on the lift, or use it to feed something that is.`);
+    if (own && MECHS[m.type].holds && m.type !== 'conveyor' && !PLUGINS[m.type] && !riding(c, m) && m.turn === 'none') out.push(`${m.name} cannot reach the top of a goal from the chassis. Put it on the lift, or use it to feed something that is.`);
     for (const [key, does] of mechKeys(m)) { const k = m.keys[key], who = `${m.name}: ${does.toLowerCase()}`; if (!k) continue; const o = used.get(k); if (o && !o.endsWith(does.toLowerCase())) out.push(`${k} does two things: ${o}, and ${who}.`); else used.set(k, who); }
   }
   const taken: [boolean, string, string][] = [[hasClaw(c), 'L1', 'the claw'], [c.wrist.on, 'L2', 'the wrist'], [c.wrist.on, 'X', 'the wrist'], [c.lift.type !== 'none', 'R1', 'the lift'], [c.lift.type !== 'none', 'R2', 'the lift'], [c.roller.on, 'LEFT', 'the toggle roller'], [c.roller.on, 'RIGHT', 'the toggle roller']];
   for (const [on, k, who] of taken) if (on && used.has(k)) out.push(`${k} already moves ${who}, and also does this: ${used.get(k)}.`);
-  const p = mechPistons(c).length + (c.claw.drive === 'piston' && hasClaw(c) ? 1 : 0); if (p > 3) out.push(`${p} pistons share the air of at most two tanks (R25). The simulator does not run out of air; a real robot does.`);
-  const ai = aiProblem(c); if (ai) out.push(ai); return out;
+  const p = mechPistons(c).length + (clawAir(c) && hasClaw(c) ? 1 : 0); if (p > 3) out.push(`${p} pistons share the air of at most two tanks (R25). The simulator does not run out of air; a real robot does.`);
+  if (hasClaw(c) && c.claw.drive === 'ratchet' && bandForce(c.claw.forceN, 0) > ratchetOpens(c.claw.motor)) out.push(`The claw's motor cannot open it against these rubber bands. Set them to ${Math.floor(ratchetOpens(c.claw.motor) / 1.3)} N or less${c.claw.motor.half ? ', or use an 11 W motor' : ''}.`);
+  const ai = own ? aiProblem(c) : null; if (ai) out.push(ai); return out;
 }
-export const canToggle = (c: RobotConfig) => c.roller.on || mechsOf(c).some(m => m.type === 'toggle');
+export const canToggle = (c: RobotConfig) => c.roller.on || mechsOf(c).some(m => m.type === 'toggle' || m.type === 'bar');
 /** Whether the computer players know how to pick up pieces with this robot. The same choice as `Hand` makes for a robot on the field. */
 export function aiHand(c: RobotConfig): boolean {
   if (hasClaw(c)) return true; const front = mechsOf(c).filter(m => m.at === 'front' && Math.abs(m.side) < 3.9), up = front.filter(m => m.on === 'lift' && c.lift.type !== 'none');
   return up.some(m => m.type === 'claw' || m.type === 'flipper' || m.type === 'side') || (up.some(m => m.type === 'fork') && front.some(m => m.type === 'side')) || up.some(m => m.type === 'intake' && m.turn === 'pitch' && [m.rest, m.turned].some(a => Math.abs(a - 90) < 15));
 }
+/** A passive toggle bar that the robot can push a toggle with: where it points from the robot's front, how far it reaches, and its side offset. */
+export function barOf(c: RobotConfig): { yaw: number; edge: number; side: number } | null {
+  for (const m of mechsOf(c)) if (m.type === 'bar') { const at = sideOf(c, m); if (!holonomic(c) && at !== 'front' && at !== 'back') continue; const e = edgeOf(c, at, 'bar'); return { yaw: (sideYaw[at] * Math.PI) / 180, edge: Math.abs(e[0] + e[1]) + m.out * IN, side: m.side * IN }; }
+  return null;
+}
+/** Whether the computer can turn toggles with this robot: its own roller, a toggle roller mechanism that reaches, or a passive bar. */
+export function aiTurns(c: RobotConfig): boolean {
+  return c.roller.on || mechsOf(c).some(m => m.type === 'toggle' && !!m.motors[0] && (holonomic(c) || sideOf(c, m) === 'front' || sideOf(c, m) === 'back')) || barOf(c) !== null;
+}
 /** Why the computer cannot play this robot fully, or null. */
-export const aiProblem = (c: RobotConfig) => (aiHand(c) ? null : `The computer cannot pick up pieces with this robot. It needs a claw, flipper, side rollers, or an intake that turns down, in front and on the lift. ${c.roller.on ? 'It still turns toggles.' : 'Without the toggle roller it does nothing at all.'}`);
+export function aiProblem(c: RobotConfig): string | null {
+  const rest = aiTurns(c) ? 'It still turns toggles, guards them and gets in the way of opponents.' : 'Without a toggle roller, a toggle mechanism or a bar it can only get in the way of opponents and park.';
+  // The floor intake runs through the robot (src/games/override/through.ts): pieces come out standing at its front, but nothing holds them there without a claw.
+  if (!aiHand(c)) { const l = mechsOf(c); return `The computer cannot pick up pieces with this robot. It needs a claw, flipper, side rollers, or an intake that turns down, in front and on the lift${l.some(m => m.type === 'override:through') ? '; its floor intake takes pieces in and stands them up at the front, but with no claw or other holder the computer cannot carry them to a goal' : ''}${l.some(m => m.type === 'fork' && m.on === 'lift') && !l.some(m => m.type === 'side' && m.at === 'front' && Math.abs(m.side) < 3.9) ? '; a fork cannot reach a piece by itself: its tines sit above the floor, and side rollers in front feed the piece onto them' : ''}. ${rest}`; }
+  if (c.lift.type === 'none') return `This robot has no lift, so the computer cannot put pieces on a goal with it. ${rest}`;
+  if (liftKin(c).topIn <= 6) return `This robot's lift does not rise far enough to put pieces on a goal. ${rest}`;
+  const lean = c.lift.type === 'arm' ? 'A single arm leans a piece back as it rises, so the computer only stacks low with this robot. ' : '';
+  return aiTurns(c) ? lean.trim() || null : `${lean}The computer turns toggles only with a toggle roller, a toggle mechanism or a passive toggle bar, and this robot has none of them. It goes for pieces of its own colour, because the yellow ones count only with a toggle.`;
+}
 /** A button nobody uses yet. */
 export function freeKey(c: RobotConfig, want: Key[] = []): Key { const t = new Set<string>([...(hasClaw(c) ? ['L1'] : []), ...(c.wrist.on ? ['L2', 'X'] : []), ...(c.lift.type !== 'none' ? ['R1', 'R2'] : []), ...(c.roller.on ? ['LEFT', 'RIGHT'] : []), ...mechsOf(c).flatMap(m => mechKeys(m).map(([k]) => m.keys[k]))]); return [...want, 'L1', 'L2', 'Y', 'B', 'A', 'UP', 'DOWN', 'X', 'R1', 'R2', 'LEFT', 'RIGHT'].find(k => !t.has(k)) as Key ?? ''; }
 // ---------- reading saved or foreign settings ----------
@@ -273,8 +330,9 @@ export function cleanMech(v: unknown): Mechanism | null {
   if (!v || typeof v !== 'object') return null; const o = v as Record<string, unknown>; if (typeof o.type !== 'string' || !Object.hasOwn(MECHS, o.type)) return null;
   const type = o.type as MechType, s = MECHS[type], d = newMech(type, 1), set = (o.set && typeof o.set === 'object' ? o.set : {}) as Record<string, unknown>, k = (o.keys && typeof o.keys === 'object' ? o.keys : {}) as Record<string, unknown>, ADI = [...'ABCDEFGH'], key = (n: string) => one(k[n], KEYS, '' as Key);
   return { id: Math.round(num(o.id, 1, 9999, 1)), type, name: (typeof o.name === 'string' ? o.name.slice(0, 200).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40) : '') || s.name, on: one(o.on, ['chassis', 'lift'] as const, 'chassis'), at: one(o.at, ['front', 'back', 'left', 'right'] as const, d.at),
-    out: num(o.out, s.outLo ?? 0, 8, d.out), side: num(o.side, -8, 8, 0), up: num(o.up, 0.5, s.upHi ?? 12, d.up), power: one(o.power, s.power, d.power), motors: (Array.isArray(o.motors) ? o.motors.slice(0, 2) : d.motors).map(q => cleanMotor(q, small(1))), ratio: num(o.ratio, 0.1, 5, d.ratio), adi: one(o.adi, ADI, d.adi),
+    out: num(o.out, s.outLo ?? 0, 8, d.out), side: num(o.side, -8, 8, 0), up: num(o.up, 0.5, s.upHi ?? 12, d.up), power: one(o.power, s.power, d.power), motors: (Array.isArray(o.motors) ? o.motors.slice(0, PLUGINS[d.type] ? 3 : 2) : d.motors).map(q => cleanMotor(q, small(1))), ratio: num(o.ratio, 0.1, 5, d.ratio), adi: one(o.adi, ADI, d.adi),
     turn: one(o.turn, s.turns, d.turn), turnBy: one(o.turnBy, ['motor', 'piston'] as const, 'motor'), turnMotor: cleanMotor(o.turnMotor, d.turnMotor), turnRatio: num(o.turnRatio, 0.05, 2, d.turnRatio), turnAdi: one(o.turnAdi, ADI, d.turnAdi), rest: num(o.rest, -180, 180, 0), turned: num(o.turned, -180, 180, d.turned),
     spread: o.spread === true && s.spreads, spreadAdi: one(o.spreadAdi, ADI, d.spreadAdi), rubber: one(o.rubber, ['30A', '45A', '60A'] as const, '45A'), keys: { a: key('a'), b: key('b'), turn: key('turn'), spread: key('spread') },
+    ...(type === 'side' && o.ratchet === true && o.spread !== true ? { ratchet: true as const } : {}),
     set: Object.fromEntries(s.fields.map(f => [f.key, f.key === 'hinge' ? (num(set.hinge, -1, 1, 1) < 0 ? -1 : 1) : num(set[f.key], f.lo, f.hi, f.def)])) };
 }

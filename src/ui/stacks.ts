@@ -7,7 +7,7 @@ const ORDER: [number, string, 'W' | 'S' | 'E' | 'N' | null][] = [[2, 'Red 1', 'W
 const GOAL_FILL = ['#2a2e31', PIN_COLORS.R, '#2a2e31', PIN_COLORS.R, '#2a2e31', PIN_COLORS.B, '#2a2e31', PIN_COLORS.B, '#2a2e31'], GOAL_H = [22, 10, 15, 10, 15, 10, 15, 10, 15];
 let last = '';
 export function drawStacks(host: HTMLElement, s: Status) {
-  const sig = JSON.stringify([s.goals, s.toggles]); if (sig === last && host.childElementCount) return; last = sig;
+  const sig = JSON.stringify([s.goals, s.toggles]); if (sig === last && host.firstElementChild && !host.firstElementChild.classList.contains('stake')) return; last = sig;
   host.replaceChildren(...ORDER.map(([id, name, quad]) => {
     const g = s.goals[id], H = GOAL_H[id], g0 = 100 - H, kids: SVGElement[] = []; let y = g0 + 5; // first pin sits half inside the goal
     const half = (a: number, b: number, top: number, hgt: number, fill: string, o = 1) => svg('polygon', { points: `${50 - a},${top} ${50 + a},${top} ${50 + b},${top + hgt} ${50 - b},${top + hgt}`, fill, 'fill-opacity': o, class: 'half', 'stroke-width': 0.6 });

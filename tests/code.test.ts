@@ -8,8 +8,8 @@ import { Program } from '../server/program.ts';
 import { Session } from '../src/core/session.ts';
 import { applyCommands, encodeSensors } from '../src/core/device.ts';
 import { exportCode } from '../src/core/routine.ts';
-import { PRESETS } from '../src/core/presets.ts';
-import { sample } from '../src/ui/store.ts';
+import { PRESETS } from './mech-robots.ts';
+import { sample } from './author.ts';
 import { DEFAULT_ROBOT, newSensor, type Sensor, type SensorKind } from '../src/core/robot.ts';
 
 // PROS headers belong to the user's project, so these run only where one exists. Set PROS_PROJECT to use another.

@@ -2,13 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Override Sim</title>
-<meta name="description" content="Drive and plan for the V5RC game Override in the browser: 1 v 1 and 2 v 2 against the computer or with friends, skills runs and autonomous routines. A fan project, not affiliated with VEX Robotics or the RECF.">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Override Sim"><meta property="og:title" content="Override Sim: play the V5RC game Override in the browser">
-<meta property="og:description" content="1 v 1 and 2 v 2 against the computer or with friends, skills runs and autonomous routines. Nothing to install. A fan project, not affiliated with VEX Robotics or the RECF.">
+<title>BSIM</title>
+<meta name="description" content="Drive and plan for the V5RC games Override, Push Back and High Stakes in the browser: 1 v 1 and 2 v 2 against the computer, matches with friends, skills runs and autonomous routines. A fan project, not affiliated with VEX Robotics or the RECF.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="BSIM"><meta property="og:title" content="BSIM: V5RC robot simulator">
+<meta property="og:description" content="1 v 1 and 2 v 2 against the computer or with friends, skills runs and autonomous routines. Override, Push Back and High Stakes. A fan project, not affiliated with VEX Robotics or the RECF.">
 <meta property="og:image" content="./preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Override field with a robot, goals, pins and cups"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M11 3h10l4 13H7z' fill='%23d0122c'/><path d='M7 16h18l-4 13H11z' fill='%23f6d200'/></svg>">
 <script>try{var t=localStorage.getItem("override-sim-theme");document.documentElement.dataset.theme=t==="dark"||t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}</script>
+<style>#boot{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0c0e10;color:#eef0f1;font:500 15px/1.4 "Chakra Petch","Archivo Variable",system-ui,sans-serif;transition:opacity .4s}#boot.gone{opacity:0;pointer-events:none}.boot-in{width:min(360px,80vw)}.boot-in b{display:block;font-size:44px;font-weight:700;line-height:1;margin-bottom:22px}.boot-in b span{color:#f6d200}.boot-bar{height:6px;background:#2b3035;overflow:hidden}.boot-bar:after{content:"";display:block;height:100%;background:#f6d200;transform-origin:0 0;transform:scaleX(var(--at,.04));transition:transform .25s}.boot-text{margin:12px 0 16px;color:#a0a7ac;min-height:1.4em}#boot.bad .boot-text{color:#ff8a96}#boot.bad .boot-bar{display:none}</style>
 </head>
-<body><div id="app"></div><script type="module" src="/src/ui/main.ts"></script></body>
+<body><div id="boot"><div class="boot-in"><b>B<span>SIM</span></b><div class="boot-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"></div><p class="boot-text" role="status">Loading the program</p></div></div><script>
+(function () { // says so when the page cannot start, instead of loading for ever
+  function tell(t, bad) { var b = document.getElementById('boot'); if (!b || b.className) return; if (bad) b.className = 'bad'; b.querySelector('.boot-text').textContent = t; if (b.querySelector('button')) return; var k = document.createElement('button'); k.className = 'main'; k.textContent = 'Try again'; k.onclick = function () { location.reload(); }; b.querySelector('.boot-in').appendChild(k); }
+  addEventListener('error', function (e) { var f = e.target && e.target.tagName; if (f === 'SCRIPT' || f === 'LINK') return tell('A part of the page did not load. Check your connection.', true); var m = e.message; if (m) setTimeout(function () { tell('The page could not start: ' + m, true); }, 4000); }, true);
+  setTimeout(function () { tell('This takes longer than usual', false); }, 30000);
+})();
+</script><div id="app"></div><script type="module" src="/src/ui/main.ts"></script></body>
 </html>

@@ -40,6 +40,7 @@ export function omniRollers(src: THREE.BufferGeometry): THREE.BufferGeometry {
   const mean = (k: 'r' | 'len' | 'bore') => { const s = parts.map(q => q[k]).sort((x, y) => x - y); return s[s.length >> 1]; }, C = mean('r'), L = mean('len'), bore = Math.max(0.0008, mean('bore')), edge = 0.00035, rim = (s: number) => Math.sqrt((C + R) ** 2 - s * s) - C;
   const pts = [[bore, -L + 0.0012], [bore, -L], [rim(L) - edge, -L], [rim(L) - edge * 0.3, -L + edge * 0.3]]; for (let i = 0; i <= 12; i++) { const s = (-1 + i / 6) * (L - edge); pts.push([rim(s), s]); } pts.push([rim(L) - edge * 0.3, L - edge * 0.3], [rim(L) - edge, L], [bore, L], [bore, L - 0.0012]);
   const one = smooth(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 28).deleteAttribute('uv'), 0.5), g = mergeGeometries(parts.map(q => one.clone().applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(Math.cos(q.a), 0, Math.sin(q.a)), new THREE.Vector3(-Math.sin(q.a), 0, Math.cos(q.a)), new THREE.Vector3(0, -1, 0)).setPosition(Math.cos(q.a) * C, q.y, Math.sin(q.a) * C))));
+  if (!g) return src;
   const c = new Float32Array(g.attributes.position.count * 3), k = [col.getX(0), col.getY(0), col.getZ(0)]; for (let i = 0; i < c.length; i++) c[i] = k[i % 3]; return g.setAttribute('color', new THREE.BufferAttribute(c, 3));
 }
 /** Shades the parts of a tyre that run around the wheel (axle along y), rib tops and groove floors alike, as the cylinders they are, so their flat facets do not show. */

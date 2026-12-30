@@ -1,0 +1,11 @@
+/* The column beside the field that shows what the chosen step does. */
+.insp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px } .insp-head h2 { margin: 0 }
+.insp-step { display: grid; gap: 10px } .insp-step p { margin: 0 } .insp-map { width: 100%; aspect-ratio: 1; background: var(--rail); border: 1px solid var(--line) }
+.insp-say { font: 600 17px/1.25 var(--face); color: var(--ink) } .insp-tell { color: var(--soft) }
+.insp-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .insp-facts > div { display: grid; padding: 8px 11px; background: var(--rail) } .insp-facts b { font: 700 22px/1.1 var(--face); font-variant-numeric: tabular-nums } .insp-facts span { color: var(--soft); font-size: 12.5px } .insp-facts .good b { color: var(--good) } .insp-facts .bad b { color: var(--poor) }
+.insp-step table { width: 100%; font-variant-numeric: tabular-nums } .insp-step tr.same { color: var(--soft) } .insp-step tr:not(.same) td:last-child { font-weight: 700 }
+.insp-old, .insp-way { fill: none; stroke-linecap: round; stroke-linejoin: round } .insp-old { stroke: var(--soft); opacity: .6 } .insp-way { stroke: var(--yellow); paint-order: stroke } :root:not([data-theme=dark]) .insp-way { stroke: var(--note) }
+.insp-bot { fill: none; stroke-linecap: round; stroke-linejoin: round } .insp-bot.was { stroke: var(--soft) } .insp-bot.was rect { stroke-dasharray: 2 1.6 } .insp-bot.now { stroke: #fff } .insp-bot.now.red rect { fill: var(--red) } .insp-bot.now.blue rect { fill: var(--blue) }
+.insp-gain { display: grid; gap: 1px } .insp-gain button { display: flex; justify-content: space-between; gap: 12px; padding: 8px 6px; border: 0; background: none; text-align: left; cursor: pointer; border-bottom: 1px solid var(--line) } .insp-gain button:hover { background: var(--rail) } .insp-gain b { font-variant-numeric: tabular-nums }
+.insp-add { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line) } .insp-add .palette { position: static; box-shadow: none; border: 0; padding: 0; max-height: none } .insp-add h2 { margin-bottom: 2px } .insp-add > p { margin: 0 0 4px }
+.insp-map .tiles rect { stroke: var(--line); stroke-width: .3 } .insp-map .tile.alt { fill: var(--field) }

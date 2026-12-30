@@ -110,12 +110,12 @@ export class Match {
     if (isSkills(this.kind) && l.alliance !== 'red') return 'Skills runs only use the red loaders.';
     const bx = l.x + (l.alliance === 'red' ? 1 : -1) * LOADER_BORE;
     if ([...this.sim.pins, ...this.sim.cups].some(o => { const p = this.sim.state(o).p; return Math.hypot(p[0] - bx, p[1] - l.y) < 0.07 && p[2] < 0.5; })) return 'That loader is still full. Collect what is in it first.';
-    let pin: number | null = null, cup: number | null = null;
+    let pin: number | null = null, cup: number | null = null; if (item !== 'pin' && !inv.cups.length) return 'No cups left.';
     if (item !== 'cup') {
       const k = inv.pins.findIndex(i => { const p = this.sim.pins[i]; return color === 'any' || (color === 'Y' ? p.top === 'Y' && p.bottom === 'Y' : p.top === color || p.bottom === color); });
       if (k < 0) return 'No matching pins left.'; pin = inv.pins.splice(k, 1)[0];
     }
-    if (item !== 'pin') { if (!inv.cups.length) { if (pin !== null) inv.pins.push(pin); return 'No cups left.'; } cup = inv.cups.pop()!; }
+    if (item !== 'pin') cup = inv.cups.pop()!;
     const top = pin !== null && this.sim.pins[pin].top !== 'Y' ? 1 : -1;
     if (pin !== null) this.wait.delete(this.sim.pins[pin].body); if (cup !== null) this.wait.delete(this.sim.cups[cup].body);
     this.sim.load(loader, pin, cup, (flip ? -top : top) as 1 | -1, grayUp); return null;

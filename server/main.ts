@@ -68,7 +68,7 @@ http.on('error', e => { console.error((e as NodeJS.ErrnoException).code === 'EAD
 const url = `http://localhost:${PORT}`, show = (at = url) => { if (!process.env.NO_OPEN && process.platform === 'darwin') spawn('open', [at]); };
 let closeTunnel = () => {}, stopping = false; const stop = () => { if (stopping) return; stopping = true; closeTunnel(); play.close('The host stopped the simulator.'); setTimeout(() => process.exit(0), 200); };
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, stop);
-http.listen(PORT, '127.0.0.1', () => { console.log(`Override Sim is running at ${url}  (Ctrl+C to stop)`); if (!FRIENDS) show(); });
+http.listen(PORT, '127.0.0.1', () => { console.log(`BSIM is running at ${url}  (Ctrl+C to stop)`); if (!FRIENDS) show(); });
 /** Opens the players' port. The page is built first, and in the friends' version the tunnel is up by then. */
 const enter = (dir: string) => new Promise<void>(done => { const s = site(Object.assign(door, { dir, play })); s.on('error', e => { console.error((e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? `Port ${PLAY_PORT} is already in use. Choose another: PLAY_PORT=5191` : e.message); process.exit(1); }); s.on('listening', () => { play.lobby.refresh(); done(); }); });
 /** Tries again when a tunnel that worked has closed. Its new address needs a new link. */

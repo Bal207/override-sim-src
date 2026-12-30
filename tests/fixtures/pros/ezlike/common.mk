@@ -1,0 +1,1 @@
+CXX_STANDARD?=gnu++20

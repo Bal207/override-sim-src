@@ -60,7 +60,7 @@ function pinsFromCad(): PinDef[] {
 function clearOfCups(d: PinDef): PinDef {
   if (!inField(d.p) || d.p[2] > 0.05) return d;
   const c = (layout.cups as CupDef[]).reduce((a, b) => (Math.hypot(a.p[0] - d.p[0], a.p[1] - d.p[1]) < Math.hypot(b.p[0] - d.p[0], b.p[1] - d.p[1]) ? a : b));
-  const dx = d.p[0] - c.p[0], dy = d.p[1] - c.p[1], k = 0.004 / Math.hypot(dx, dy);
+  const dx = d.p[0] - c.p[0], dy = d.p[1] - c.p[1], k = 0.004 / (Math.hypot(dx, dy) || 1);
   return { ...d, p: [d.p[0] + dx * k, d.p[1] + dy * k, d.p[2] + 0.001] };
 }
 /** Every pin and cup of the full set. Off-field entries are match loads and preloads waiting beside the field. */

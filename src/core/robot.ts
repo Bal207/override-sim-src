@@ -1,6 +1,7 @@
 // What a robot is made of: drive groups, lift, claw, sensors and imported CAD. Inches and degrees here, metres in the physics.
 import { IN, type Alliance } from './field.ts';
 import type { Cartridge } from './motor.ts';
+import type { GameId } from '../games/game.ts';
 import { cleanMech, mechMotors, mechPistons, mechProblems, mechsOf, startBox, type Mechanism } from './mechs.ts';
 
 /** A negative port is reversed, as in PROS. `ratio` overrides the group's ratio for this one motor. */
@@ -27,17 +28,37 @@ export interface Sensor { kind: SensorKind; port: number; adi?: string; adi2?: s
 /** An imported model. Its triangles stay in the browser; the physics only needs `hull`, in metres before pos, rot and scale. */
 export interface CadPart { id: string; name: string; on: Mount | 'field'; pos: [number, number, number]; rot: [number, number, number]; scale: number; collide: 'none' | 'box' | 'hull'; hull: number[][]; color?: string }
 export interface RobotConfig {
-  v: 2; name: string; massKg: number; comHeightIn: number;
-  frame: { lengthIn: number; widthIn: number };
+  /** the game it is for. Missing: Override */ game?: GameId; v: 2; name: string; massKg: number; comHeightIn: number;
+  frame: { lengthIn: number; widthIn: number; /** gap between the floor and the chassis, when it is not the usual 0.6 in. */ clearIn?: number };
   drive: Drive; lift: LiftConfig;
   wrist: { on: boolean; motor: MotorDef; ratio: number };
   roller: { on: boolean; motor: MotorDef; mu: number };
-  claw: { /** false takes the claw and its wrist off */ on?: boolean; drive: 'piston' | 'motor'; adi: string; motor: MotorDef; forceN: number; mu: number };
+  claw: { /** false takes the claw and its wrist off */ on?: boolean; drive: ClawDrive; adi: string; motor: MotorDef; forceN: number; mu: number };
   /** Intakes and everything else added to the robot. Missing on robots saved before they existed. */ mechs?: Mechanism[];
   sensors: Sensor[]; cad: CadPart[]; hideBuiltin: boolean;
   noise: { imuDegPerMin: number; imuScale: number; motorSpread: number; sensors: number };
 }
 
+/** What works the claw. Air both ways; air against rubber bands that close it; a motor both ways; a motor that opens it through a ratchet, against rubber bands that close it. */
+export type ClawDrive = 'piston' | 'spring' | 'motor' | 'ratchet';
+/** Name, what it means for the driver, and the usual force per side in N. */
+export const CLAWS: Record<ClawDrive, { name: string; about: string; force: number }> = {
+  piston: { name: 'Piston', about: 'Air opens and closes it. Quick and strong, but every move uses air.', force: 25 },
+  spring: { name: 'Piston and rubber bands', about: 'Rubber bands close it, air opens it. It uses half the air and still holds when the tank is empty.', force: 15 },
+  motor: { name: 'Motor', about: 'A motor opens and closes it, and can stop part way. It has to keep pushing to hold a piece.', force: 25 },
+  ratchet: { name: 'Ratchet', about: 'Rubber bands close it, a motor opens it through a ratchet and slips the other way. The motor rests while a piece is held, but works to keep the claw open.', force: 12 },
+};
+export const clawMotor = (c: RobotConfig) => c.claw.drive === 'motor' || c.claw.drive === 'ratchet';
+export const clawAir = (c: RobotConfig) => !clawMotor(c);
+export const clawBands = (c: RobotConfig) => c.claw.drive === 'spring' || c.claw.drive === 'ratchet';
+/** Force of the bands on each side, `q` metres in from wide open: they pull hardest there, and as much as the setting says on a pin. */
+export const bandForce = (forceN: number, q: number) => forceN * (1.3 - 10 * q);
+/** Finger travel per radian of the motor behind a ratchet, metres. */
+export const RATCHET_RACK = 0.008;
+/** Force per side a ratchet claw's motor can open against, N (estimate, with a fifth lost in the gears). */
+export const ratchetOpens = (d: MotorDef) => (0.4 * 1.05 * (d.half ? 1 : 200 / d.cartridge)) / (d.half ? 2 : 1) / RATCHET_RACK;
+/** Motor turn that opens or releases a ratchet claw from anywhere, degrees. */
+export const RATCHET_TURN = 400;
 /** Inches between the pads of the open claw. */
 export const CLAW_WIDE = 4.3;
 /** The smallest opening a step can ask for: a little less and a pin does not fit. */
@@ -50,7 +71,7 @@ export const clawPart = (open: number) => Math.max(0, ((CLAW_WIDE - open) * IN) 
 export const clawTurn = (open: number) => (clawPart(open) / CLAW_RACK) * (180 / Math.PI);
 export const hasClaw = (c: RobotConfig) => c.claw.on !== false;
 /** Everything held by air: 3-wire port and what it moves. */
-export const pistonsOf = (c: RobotConfig): [string, string][] => [...(hasClaw(c) && c.claw.drive === 'piston' ? [[c.claw.adi, 'claw piston'] as [string, string]] : []), ...mechPistons(c).map(([a, n]) => [a, `${n} piston`] as [string, string])];
+export const pistonsOf = (c: RobotConfig): [string, string][] => [...(hasClaw(c) && clawAir(c) ? [[c.claw.adi, 'claw piston'] as [string, string]] : []), ...mechPistons(c).map(([a, n]) => [a, `${n} piston`] as [string, string])];
 // ---------- drivetrains ----------
 const w = (x: number, y: number, angle = 0, type: WheelType = 'omni', dia = 3.25, roller?: 45 | -45): WheelDef => ({ x, y, angle, type, dia, ...(roller ? { roller } : {}) });
 const m = (port: number, cartridge: Cartridge = 600): MotorDef => ({ port, cartridge });
@@ -176,23 +197,24 @@ export function liftKin(c: RobotConfig): LiftKin {
 /** Outline of the robot in metres: chassis box and how far the claw reaches when the lift is down. */
 export function outline(c: RobotConfig) {
   const front = (c.frame.lengthIn * IN) / 2, half = (c.frame.widthIn * IN) / 2, [gx, gz] = liftKin(c).grip(0), tail = Math.min(-front, ...wheels(c).map(k => k.x - k.r * Math.abs(Math.cos(k.angle)) - 0.012 * Math.abs(Math.sin(k.angle))));
-  return { tail, front, rear: -front, half, clearance: 0.015, top: 0.11, gripX: gx, gripZ: gz, reach: hasClaw(c) ? gx + 0.035 : front };
+  return { tail, front, rear: -front, half, clearance: c.frame.clearIn === undefined ? 0.015 : c.frame.clearIn * IN, top: 0.11, gripX: gx, gripZ: gz, reach: hasClaw(c) ? gx + 0.035 : front };
 }
 // ---------- rules ----------
 export interface Role { role: string; def: MotorDef; drive: boolean }
 export function motorsOf(c: RobotConfig): Role[] {
   return [...c.drive.groups.flatMap(g => g.motors.map(def => ({ role: g.name, def, drive: true }))), ...(c.lift.type === 'none' ? [] : c.lift.motors.map(def => ({ role: 'Lift', def, drive: false }))),
-    ...(c.wrist.on ? [{ role: 'Wrist', def: c.wrist.motor, drive: false }] : []), ...(c.roller.on ? [{ role: 'Toggle roller', def: c.roller.motor, drive: false }] : []), ...(hasClaw(c) && c.claw.drive === 'motor' ? [{ role: 'Claw', def: c.claw.motor, drive: false }] : []), ...mechMotors(c)];
+    ...(c.wrist.on ? [{ role: 'Wrist', def: c.wrist.motor, drive: false }] : []), ...(c.roller.on ? [{ role: 'Toggle roller', def: c.roller.motor, drive: false }] : []), ...(hasClaw(c) && clawMotor(c) ? [{ role: 'Claw', def: c.claw.motor, drive: false }] : []), ...mechMotors(c)];
 }
 export const watts = (d: MotorDef) => (d.half ? 5.5 : 11);
 /** Motor power against rules R10 and R11 of manual 2.2. */
 export function power(c: RobotConfig) { const l = motorsOf(c); return { total: l.reduce((a, r) => a + watts(r.def), 0), drive: l.reduce((a, r) => a + (r.drive ? watts(r.def) : 0), 0) }; }
 export const MAX_TOTAL_W = 88, MAX_DRIVE_W = 55;
+/** Override limits the drivetrain too. In Push Back and High Stakes only the sum of all motors counts. */ export const driveLimit = (c: RobotConfig) => (c.game && c.game !== 'override' ? MAX_TOTAL_W : MAX_DRIVE_W);
 /** Everything wrong with a robot, in plain words. */
 export function problems(c: RobotConfig): string[] {
   const out: string[] = [], p = power(c), used = new Map<string, string>(), take = (k: string, who: string) => { const o = used.get(k); if (o) out.push(`${/^\d/.test(k) ? 'Port' : '3-wire port'} ${k} is used by both ${o} and ${who}.`); else used.set(k, who); };
-  if (p.drive > MAX_DRIVE_W) out.push(`The drivetrain uses ${p.drive} W of motors. Rule R11 allows ${MAX_DRIVE_W} W.`);
-  if (p.total > MAX_TOTAL_W) out.push(`The robot uses ${p.total} W of motors. Rule R10 allows ${MAX_TOTAL_W} W.`);
+  if (p.drive > driveLimit(c)) out.push(`The drivetrain uses ${p.drive} W of motors. Rule R11 allows ${MAX_DRIVE_W} W.`);
+  if (p.total > MAX_TOTAL_W) out.push(`The robot uses ${p.total} W of motors. ${c.game === 'pushback' ? 'Rule R12 allows' : c.game && c.game !== 'override' ? 'The manual allows' : 'Rule R10 allows'} ${MAX_TOTAL_W} W.`);
   for (const r of motorsOf(c)) take(String(Math.abs(r.def.port)), `the ${r.role.toLowerCase()} motor`);
   for (const [a, who] of pistonsOf(c)) take(a, `the ${who === 'claw piston' ? who : who.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}`); const boxes = new Set<number>();
   for (const s of c.sensors) { const i = SENSORS[s.kind], who = `the ${i.name.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}`; if (i.wire === 'smart') take(String(s.port), who); else { if (s.port) boxes.add(s.port); for (const a of [s.adi, i.wire === 'pair' ? s.adi2 : undefined]) if (a) take(s.port ? `${a} on expander ${s.port}` : a, who); if (i.wire === 'pair' && !['AB', 'CD', 'EF', 'GH'].includes(`${s.adi}${s.adi2}`)) out.push(`${i.name} needs a neighbouring pair of 3-wire ports: AB, CD, EF or GH.`); } }

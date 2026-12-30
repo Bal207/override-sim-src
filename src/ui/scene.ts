@@ -1,16 +1,19 @@
 // Three.js view of the field. World space matches the simulator: metres, +x right, +y away from the audience, +z up.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HALF, IN, LOADERS, QUADS, quadAlliance, type Color } from '../core/field.ts';
 import { wheels, type RobotConfig } from '../core/robot.ts';
 import { mountOrigin, robotTree, type Geom } from '../core/parts.ts';
 import { MAT, STEEL, loadVex, metal, part, sensorBody, wheel } from './vex.ts';
+import { STEPS, Pace, firstStep, Shade, dress, dressAll, hall, onQuality, quality, shades, showGrain } from './look.ts';
 import { smooth } from './shape.ts';
 import { cadObject } from './cad.ts';
 import { Playback, type Stamp } from './playback.ts';
 import type { FromWorker } from '../worker/protocol.ts';
+import { Effects, effectsOn } from './effects.ts';
+import type { Cheer } from './cheer.ts';
+import { UIS, uiOf, type GameUi, type Piece } from './games.ts';
 
 export type { View }; import type { View } from './controls.ts';
 export const PIN_COLORS: Record<Color, string> = { R: '#d0122c', B: '#0086cf', Y: '#f6d200' };
@@ -22,6 +25,8 @@ type Ready = Extract<FromWorker, { t: 'ready' }>;
 const V = THREE.Vector3;
 const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...o });
 
+/** The wall is square, but in the CAD export the faces around its holes are a few degrees off, which shows as stars in the light. */
+function square(g: THREE.BufferGeometry) { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { const v = [n.getX(i), n.getY(i), n.getZ(i)], k = v.findIndex(x => Math.abs(x) > 0.88); if (k >= 0) n.setXYZ(i, ...([0, 1, 2].map(j => (j === k ? Math.sign(v[k]) : 0)) as [number, number, number])); } }
 export function tileTexture() {
   const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!;
   g.fillStyle = '#8e9294'; g.fillRect(0, 0, S, S);
@@ -41,6 +46,7 @@ function plate(text: string, color: string) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 });
 }
 const deg = Math.PI / 180;
+/** Rubber bands. */ const BAND = std('#d8a45c', { roughness: 0.85 });
 /** Clear polycarbonate. */ const CLEAR = std('#cfe3ea', { transparent: true, opacity: 0.38, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false });
 /** Visual robot. Every shape comes from the same list the physics uses; parts follow the simulated bodies of the same name. */
 export function robotVisual(cfg: RobotConfig, alliance: 'red' | 'blue', index: number) {
@@ -54,7 +60,7 @@ export function robotVisual(cfg: RobotConfig, alliance: 'red' | 'blue', index: n
     else if (q.look === 'flex') o = new THREE.Group().add(...[-0.036, -0.012, 0.012, 0.036].map(y => at(part('flex'), 0, y, 0)));
     else if (q.s === 'cyl') o = new THREE.Mesh(new THREE.CylinderGeometry(q.d[0], q.d[0], q.d[1], 36), STEEL);
     else if (q.look === 'beam') { const across = [0, 1, 2].sort((a, b) => q.d[b] - q.d[a])[2]; o = metal(q.d, q.open ?? (q.p[across] > 0 ? -1 : 1)); }
-    else o = new THREE.Mesh(new THREE.BoxGeometry(...q.d), q.look === 'pad' ? MAT : q.look === 'clear' ? CLEAR : STEEL);
+    else o = new THREE.Mesh(new THREE.BoxGeometry(...q.d), q.look === 'pad' ? MAT : q.look === 'clear' ? CLEAR : q.look === 'band' ? BAND : STEEL);
     o.position.set(...q.p); if (q.r) o.rotation.set(q.r[0] * deg, q.r[1] * deg, q.r[2] * deg, 'ZYX'); return o;
   };
   const show = !cfg.hideBuiltin;
@@ -88,6 +94,7 @@ export function poseAtRest(v: ReturnType<typeof robotVisual>, lift = 0, wrist = 
 
 /** Critically damped spring: moves `x` to `to` in about `time` seconds, never overshooting, the same at any frame rate. */
 export function ease(x: number, v: number, to: number, time: number, dt: number): [number, number] { const w = 2 / time, e = Math.exp(-w * dt), d = x - to, q = (v + w * d) * dt; return [to + (d + q) * e, (v - w * q) * e]; }
+/** Seconds between two places of the camera behind the menu. */ const CUT = 9;
 export class FieldScene {
   view: View = 'driver'; readonly dom: HTMLCanvasElement; alliance: 'red' | 'blue' = 'red';
   private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private persp = new THREE.PerspectiveCamera(50, 1, 0.02, 60); private ortho = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 20); private orbit: OrbitControls;
@@ -97,40 +104,70 @@ export class FieldScene {
   loaded: Promise<void>;
   constructor(host: HTMLElement) {
     const r = (this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })); this.dom = r.domElement; host.append(this.dom);
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0; r.setPixelRatio(Math.min(2, devicePixelRatio));
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
     this.persp.up.set(0, 0, 1); this.ortho.up.set(0, 1, 0); this.ortho.position.set(0, 0, 8); this.ortho.lookAt(0, 0, 0);
     const s = this.scene; s.background = new THREE.Color('#d3d8da'); s.fog = this.fog;
-    const pm = new THREE.PMREMGenerator(r), env = new RoomEnvironment(); s.environment = pm.fromScene(env, 0.04).texture; s.environmentIntensity = 0.62; s.environmentRotation.x = Math.PI / 2;
-    const sun = new THREE.DirectionalLight('#fff', 1.9); sun.position.set(-1.6, -1.2, 5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.004; sun.shadow.radius = 3;
-    Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 9 }); s.add(sun, new THREE.HemisphereLight('#fff', '#9aa0a3', 0.55));
-    const hall = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), this.hall); hall.position.z = -0.017; hall.receiveShadow = true;
+    s.environment = hall(r); r.shadowMap.autoUpdate = false;
+    const sun = this.sun; sun.position.set(-1.6, -1.2, 5); sun.castShadow = true; sun.shadow.bias = -0.0003; sun.shadow.radius = 3;
+    Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 9 }); s.add(sun, new THREE.HemisphereLight('#fff', '#9aa0a3', 0.3));
+    const hallway = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), this.hall); hallway.position.z = -0.017; hallway.receiveShadow = true;
     const tex = tileTexture(); tex.repeat.set((HALF * 2) / 0.6096, (HALF * 2) / 0.6096); const o = 3 - HALF / 0.6096; tex.offset.set(o, o);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 0.03, HALF * 2 + 0.03), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 })); floor.receiveShadow = true; s.add(hall, floor, this.live);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 0.03, HALF * 2 + 0.03), dress(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }), 'foam', this.shade.ground)); floor.receiveShadow = true; s.add(hallway, floor, this.live, this.effects.group); this.live.addEventListener('childadded', e => this.fresh(e.child));
     this.orbit = new OrbitControls(this.persp, this.dom); Object.assign(this.orbit, { enableDamping: true, maxPolarAngle: 1.52, minDistance: 0.3, maxDistance: 9, enabled: false });
-    this.loaded = this.load(); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(host); this.resize();
+    onQuality(() => this.restep()); this.restep(); this.loaded = this.load(); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(host); this.resize();
   }
-  private fixed: THREE.Object3D | null = null;
+  // ---------- picture quality ----------
+  private sun = new THREE.DirectionalLight('#fff', 1.7); private shade = new Shade(HALF + 0.02); private pace = new Pace(); private moved = true; private drawn = 0;
+  /** Something new in the scene: gives it its surface and its shade. */
+  private fresh(o: THREE.Object3D) { dressAll(o, this.shade.ground); shades(o); this.moved = true; }
+  private restep() { this.pace.reset(quality() === 'low' ? STEPS.length - 1 : quality() === 'high' ? 0 : this.start); this.step(); }
+  private get start() { const g = this.r.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return firstStep(String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER))); }
+  private step() {
+    const q = STEPS[this.pace.step], m = this.sun.shadow; if (!this.filmed) this.r.setPixelRatio(Math.min(q.sharp, devicePixelRatio)); if (m.mapSize.x !== q.shadow) { m.mapSize.set(q.shadow, q.shadow); m.normalBias = 0.005 * (4096 / q.shadow); /* coarser shadows need more room, or they draw lines on slopes */ m.map?.dispose(); m.map = null; }
+    this.shade.ground.on.value = q.shade ? 1 : 0; showGrain(q.grain); this.moved = true;
+  }
+  /** Shadows are drawn again only when something has moved, and now and then in case a model has arrived. */
+  private shadows() {
+    if (!this.moved && ++this.drawn % 30) return; this.r.shadowMap.needsUpdate = true; this.moved = false; if (STEPS[this.pace.step].shade) this.shade.draw(this.r, this.scene);
+  }
+  private effects = new Effects();
+  /** Points were made here. */
+  cheer(l: Cheer[]) { if (effectsOn() && !this.calm && this.view !== 'plan') for (const c of l) this.effects.fire(c); }
+  /** Where a body of the match is drawn now, by its name in the model. */
+  placeOf(name: string) { const i = this.ready?.kinds.indexOf(name) ?? -1, b = this.shown; return i < 0 || !b ? null : { x: b[i * 7], y: b[i * 7 + 1], z: b[i * 7 + 2] }; }
+  private fixed: THREE.Object3D | null = null; /** what the games bring along that never moves, built when first needed */ private yards = new Map<string, THREE.Object3D>(); private many: { mesh: THREE.InstancedMesh; bodies: number[] }[] = []; private loose: Piece[] = []; private nouns: GameUi['noun'] | null = null;
+  /** The bare field of another game than Override: only the wall is shared. */
+  private yard(ui: GameUi | null) {
+    if (ui && !this.yards.has(ui.id)) { const g = ui.field(); this.yards.set(ui.id, g); this.scene.add(g); this.fresh(g); g.addEventListener('childadded', e => this.fresh(e.child)); /* a model that comes later */ } for (const u of UIS) { const g = this.yards.get(u.id); if (g) g.visible = u === ui; }
+    this.fixed?.traverse(o => { if (o instanceof THREE.Mesh) o.visible = !ui || o.name.startsWith('perimeter'); });
+  }
   private async load() {
     const L = new GLTFLoader(), [parts, field] = await Promise.all([L.loadAsync(`${import.meta.env.BASE_URL}models/parts.glb`), L.loadAsync(`${import.meta.env.BASE_URL}models/field.glb`), loadVex()]);
     parts.scene.traverse(o => { if (o instanceof THREE.Mesh) this.geo[o.name] = smooth(o.geometry, 0.6); });
-    field.scene.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry = smooth(o.geometry, 0.6); o.castShadow = !o.name.startsWith('tape') && o.name !== 'tags'; o.receiveShadow = true; (o.material as THREE.MeshStandardMaterial).color.convertSRGBToLinear(); // the export stores display colours
+    field.scene.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry = smooth(o.geometry, /^(perimeter|tags)/.test(o.name) ? 0.15 : 0.6); /* flat sheet: rounding it off leaves streaks at every hole */ if (o.name === 'perimeter') square(o.geometry); o.castShadow = !o.name.startsWith('tape') && o.name !== 'tags'; o.receiveShadow = true; (o.material as THREE.MeshStandardMaterial).color.convertSRGBToLinear(); // the export stores display colours
+      (o.material as THREE.MeshStandardMaterial).flatShading = false; // the loader turns this on for models without normals; they are made here
       if (o.name.startsWith('tape')) { const m = o.material as THREE.MeshStandardMaterial; m.polygonOffset = true; m.polygonOffsetFactor = -2; } } });
-    this.scene.add(this.fixed = field.scene);
+    const wall = (field.scene.getObjectByName('perimeter') as THREE.Mesh).material as THREE.MeshStandardMaterial; wall.color.multiplyScalar(0.92); // white plastic is not as bright as paper
+    for (const n of ['goalBlack', 'loaderFrame', 'toggleMount']) { const m = (field.scene.getObjectByName(n) as THREE.Mesh | undefined)?.material as THREE.MeshStandardMaterial | undefined; if (m) { m.color.setRGB(0.028, 0.03, 0.032); m.roughness = 0.5; } } // black plastic reflects about 3% of the light; darker, its edges cannot be seen
+    dress(wall, 'wall'); this.fresh(field.scene); this.scene.add(this.fixed = field.scene);
     for (const n of ['pinHalf', 'cupHalf', 'toggle', 'loader']) if (!this.geo[n]) throw new Error(`parts.glb has no "${n}"`);
   }
   /** Builds the moving objects for a new match. Call after `loaded`. */
   setup(m: Ready, robots: { config: RobotConfig; alliance: 'red' | 'blue' }[], bare = false, /** the robot the cameras follow */ me = 0) {
-    this.fixed?.traverse(o => { if (/^goal|^tags/.test(o.name)) o.visible = !bare; });
-    release(this.live); this.live.clear(); this.follow = []; this.spin = []; this.ghosts = []; this.ready = m; this.play.clear(); this.cam.fresh = true; this.live.add(this.beams); this.showBeams([]);
+    const ui = uiOf(m.game); this.yard(ui); if (!ui) this.fixed?.traverse(o => { if (/^goal|^tags/.test(o.name)) o.visible = !bare; }); this.many = []; this.loose = m.pieces ?? []; this.nouns = ui?.noun ?? null;
+    release(this.live); this.live.clear(); this.follow = []; this.spin = []; this.ghosts = []; this.ready = m; this.play.clear(); this.effects.clear(); this.cam.fresh = true; this.live.add(this.beams); this.showBeams([]);
     const of = new Map(m.kinds.map((k, i) => [k, i])), g = this.geo, inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => { const x = new THREE.InstancedMesh(geo, mat, n); x.frustumCulled = false; x.castShadow = x.receiveShadow = true; this.live.add(x); return x; };
-    const pins = (this.pinMesh = inst(g.pinHalf, std('#fff', { roughness: 0.42 }), m.pins.length * 2)); m.pins.forEach((p, i) => { pins.setColorAt(i * 2, new THREE.Color(PIN_COLORS[p.top])); pins.setColorAt(i * 2 + 1, new THREE.Color(PIN_COLORS[p.bottom])); });
-    this.cupDark = inst(g.cupHalf, std('#3b4044', { roughness: 0.5, side: THREE.DoubleSide }), m.cups.length);
+    if (ui) { this.pinMesh = this.cupDark = this.cupClear = null;
+      ui.setup({ ready: m, bare, pieces: k => (m.pieces ?? []).filter(p => !k || p.kind === k), body: n => of.get(n) ?? -1, follow: (b, o) => { o.traverse(x => { x.castShadow = x.receiveShadow = true; }); this.track(b, o); }, many: (geo, mat, bodies, colors) => { const x = inst(geo, mat, bodies.length); colors?.forEach((c, i) => x.setColorAt(i, new THREE.Color(c))); this.many.push({ mesh: x, bodies }); return x; } });
+    } else {
+    const pins = (this.pinMesh = inst(g.pinHalf, std('#fff', { roughness: 0.34 }), m.pins.length * 2)); m.pins.forEach((p, i) => { pins.setColorAt(i * 2, new THREE.Color(PIN_COLORS[p.top])); pins.setColorAt(i * 2 + 1, new THREE.Color(PIN_COLORS[p.bottom])); });
+    this.cupDark = inst(g.cupHalf, std('#3b4044', { roughness: 0.4, side: THREE.DoubleSide }), m.cups.length);
     this.cupClear = inst(g.cupHalf, std('#dfe9ee', { transparent: true, opacity: 0.34, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false }), m.cups.length); this.cupClear.castShadow = false; this.cupClear.renderOrder = 2;
     for (const q of QUADS) this.track(of.get('toggle' + q)!, new THREE.Mesh(this.toggleGeo(quadAlliance(q)), std('#fff', { vertexColors: true, roughness: 0.45 })));
-    LOADERS.forEach((l, i) => { const x = new THREE.Mesh(g.loader, std(l.alliance === 'red' ? '#e4a3aa' : '#9fcdE6'.toLowerCase(), { transparent: true, opacity: 0.45, roughness: 0.15, side: THREE.DoubleSide, depthWrite: false })); x.renderOrder = 3; this.track(of.get('sleeve' + i)!, x); });
-    this.base = null; robots.forEach((r, i) => { const v = robotVisual(r.config, r.alliance, i), id = (n: string) => of.get(`r${i}_${n}`)!; for (const [n, g] of v.bodies) this.track(id(n), g); for (const h of v.ghosts) { this.ghosts.push({ b: id(h.like), root: id('base'), shift: h.shift, hang: h.hang, g: h.g }); this.live.add(h.g); } this.live.add(v.field); this.spin.push(v); if (i === me) this.base = v.bodies.get('base')!; });
+    LOADERS.forEach((l, i) => { const x = new THREE.Mesh(g.loader, std(l.alliance === 'red' ? '#e4a3aa' : '#9fcdE6'.toLowerCase(), { transparent: true, opacity: 0.45, roughness: 0.15, side: THREE.DoubleSide, depthWrite: false })); x.renderOrder = 3; this.track(of.get('sleeve' + i)!, x); }); }
+    this.base = null; robots.forEach((r, i) => { const v = robotVisual(r.config, r.alliance, i), id = (n: string) => of.get(`r${i}_${n}`)!; for (const [n, g] of v.bodies) this.track(id(n), g); for (const h of v.ghosts) { if (id(h.like) === undefined || id('base') === undefined) continue; this.ghosts.push({ b: id(h.like), root: id('base'), shift: h.shift, hang: h.hang, g: h.g }); this.live.add(h.g); } this.live.add(v.field); this.spin.push(v); if (i === me) this.base = v.bodies.get('base')!; });
   }
-  private track(b: number, o: THREE.Object3D) { this.follow.push([b, o]); this.live.add(o); }
+  private track(b: number, o: THREE.Object3D) { if (!(b >= 0)) return; /* a replay from another version may not know this part */ this.follow.push([b, o]); this.live.add(o); }
   /** Colours each long face as on manual page 142: yellow up and in, alliance colour out, the other colour down and in. */
   private toggleGeo(a: 'red' | 'blue') {
     const g = this.geo.toggle.clone(), n = g.attributes.normal, p = g.attributes.position, col = new Float32Array(n.count * 3), c = new THREE.Color(), own = a === 'red' ? 'R' : 'B', other = a === 'red' ? 'B' : 'R';
@@ -163,16 +200,17 @@ export class FieldScene {
   }
   private shown: Float32Array | null = null;
   /** Pins and cups as drawn now, in metres. */
-  pieces(frame?: Float32Array) { const m = this.ready, b = frame ?? this.shown; if (!m || !b) return []; const at = (i: number, name: string) => ({ x: b[i * 7], y: b[i * 7 + 1], z: b[i * 7 + 2], name }); return [...m.cups.map(i => at(i, 'cup')), ...m.pins.map(p => at(p.body, p.top === 'Y' && p.bottom === 'Y' ? 'yellow pin' : p.top === 'R' || p.bottom === 'R' ? 'red pin' : 'blue pin'))].filter(p => p.z > GONE); }
+  pieces(frame?: Float32Array) { const m = this.ready, b = frame ?? this.shown; if (!m || !b) return []; const at = (i: number, name: string) => ({ x: b[i * 7], y: b[i * 7 + 1], z: b[i * 7 + 2], name }); if (this.nouns) return this.loose.map(p => at(p.body, this.nouns!(p))).filter(p => p.z > GONE); return [...m.cups.map(i => at(i, 'cup')), ...m.pins.map(p => at(p.body, p.top === 'Y' && p.bottom === 'Y' ? 'yellow pin' : p.top === 'R' || p.bottom === 'R' ? 'red pin' : 'blue pin'))].filter(p => p.z > GONE); }
   private apply(b: Float32Array) {
-    const m = this.ready; if (!m || !this.pinMesh || b.length < m.nbody * 7) return; if (this.bend && this.following) b = this.bend(b, this.play.time, this.stepped); this.shown = b;
+    const m = this.ready; if (!m || b.length < m.nbody * 7) return; if (this.bend && this.following) b = this.bend(b, this.play.time, this.stepped); this.shown = b; this.moved = true;
     const mat = (i: number) => b[i * 7 + 2] < GONE ? this.m.makeScale(0, 0, 0) : this.m.compose(this.v.set(b[i * 7], b[i * 7 + 1], b[i * 7 + 2]), this.q.set(b[i * 7 + 4], b[i * 7 + 5], b[i * 7 + 6], b[i * 7 + 3]), this.one);
+    for (const { mesh, bodies } of this.many) { bodies.forEach((k, i) => mesh.setMatrixAt(i, mat(k))); mesh.instanceMatrix.needsUpdate = true; }
     m.pins.forEach((p, i) => { this.pinMesh!.setMatrixAt(i * 2, mat(p.body)); this.pinMesh!.setMatrixAt(i * 2 + 1, this.m2.multiplyMatrices(this.m, this.flip)); });
     m.cups.forEach((c, i) => { this.cupDark!.setMatrixAt(i, mat(c)); this.cupClear!.setMatrixAt(i, this.m2.multiplyMatrices(this.m, this.flip)); });
-    for (const x of [this.pinMesh, this.cupDark!, this.cupClear!]) x.instanceMatrix.needsUpdate = true;
-    for (const [i, o] of this.follow) { o.position.set(b[i * 7], b[i * 7 + 1], b[i * 7 + 2]); o.quaternion.set(b[i * 7 + 4], b[i * 7 + 5], b[i * 7 + 6], b[i * 7 + 3]); }
+    for (const x of [this.pinMesh, this.cupDark, this.cupClear]) if (x) x.instanceMatrix.needsUpdate = true;
+    for (const [i, o] of this.follow) { o.visible = b[i * 7 + 2] >= GONE; o.position.set(b[i * 7], b[i * 7 + 1], b[i * 7 + 2]); o.quaternion.set(b[i * 7 + 4], b[i * 7 + 5], b[i * 7 + 6], b[i * 7 + 3]); }
     for (const h of this.ghosts) { const r = h.root * 7, i = h.b * 7; this.q.set(b[r + 4], b[r + 5], b[r + 6], b[r + 3]); h.g.position.copy(h.shift).applyQuaternion(this.q); h.g.position.x += b[i]; h.g.position.y += b[i + 1]; h.g.position.z += b[i + 2]; if (h.hang) h.g.quaternion.copy(this.q); this.q.set(b[i + 4], b[i + 5], b[i + 6], b[i + 3]); if (h.hang) h.g.position.add(this.v.copy(h.hang).applyQuaternion(this.q)); else h.g.quaternion.copy(this.q); }
-    let k = m.nbody * 7; for (const w of this.spin) { for (const m of w.mates) m.o.rotation.y = b[k + m.by] * m.k; for (const o of w.spin) o.rotation.y = b[k++]; }
+    let k = m.nbody * 7; for (const w of this.spin) { for (const m of w.mates) m.o.rotation.y = (b[k + m.by] ?? 0) * m.k; for (const o of w.spin) o.rotation.y = b[k++] ?? 0; }
   }
   /** Lines from each aimed sensor to what it sees. */
   showBeams(l: Beams) { this.beams.visible = l.length > 0; if (!l.length) return; this.beams.frustumCulled = false; this.beams.geometry.dispose(); this.beams.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(l.flatMap(([a, b]) => [...a, ...b]), 3)); }
@@ -186,12 +224,15 @@ export class FieldScene {
     this.persp.updateProjectionMatrix();
   }
 
+  /** Where the camera is and what is to its right, for the sound. From above, the middle of the field sounds near. */
+  get ears() { if (this.view === 'plan') return { x: 0, y: 0, z: 2.2, rx: 1, ry: 0 }; const p = this.persp.position, e = this.persp.matrixWorld.elements; return { x: p.x, y: p.y, z: p.z, rx: e[0], ry: e[1] }; }
   /** Compass heading the free camera looks along. */
   get heading() { this.persp.getWorldDirection(this.f); return ((Math.atan2(this.f.x, this.f.y) * 180) / Math.PI + 360) % 360; }
   private hall = std('#c4cacc', { roughness: 0.95 });
   /** The room around the field. The field itself is lit the same in both. */
-  theme(dark: boolean) { const c = dark ? '#15191c' : '#d3d8da'; (this.scene.background as THREE.Color).set(c); this.fog.color.set(c); this.hall.color.set(dark ? '#1b2023' : '#c4cacc'); this.scene.environmentIntensity = dark ? 0.5 : 0.62; }
-  resize() { const h = this.dom.parentElement!; const w = h.clientWidth, y = h.clientHeight; if (!w || !y) return; this.r.setSize(w, y); this.persp.aspect = w / y; this.persp.updateProjectionMatrix(); const s = Math.max(1, y / w) * PLAN_HALF, k = w / y; this.ortho.left = -s * k; this.ortho.right = s * k; this.ortho.top = s; this.ortho.bottom = -s; this.ortho.updateProjectionMatrix(); }
+  theme(dark: boolean) { const c = dark ? '#15191c' : '#d3d8da'; (this.scene.background as THREE.Color).set(c); this.fog.color.set(c); this.hall.color.set(dark ? '#1b2023' : '#a9afb2'); this.scene.environmentIntensity = dark ? 0.66 : 0.72; }
+  resize() { const h = this.dom.parentElement!; const w = h.clientWidth, y = h.clientHeight; if (!w || !y || this.filmed) return; this.size(w, y); }
+  private size(w: number, y: number, css = true) { this.r.setSize(w, y, css); this.persp.aspect = w / y; this.persp.updateProjectionMatrix(); const s = Math.max(1, y / w) * PLAN_HALF, k = w / y; this.ortho.left = -s * k; this.ortho.right = s * k; this.ortho.top = s; this.ortho.bottom = -s; this.ortho.updateProjectionMatrix(); }
   /** Pixels per metre in the plan view. */
   get planScale() { return this.dom.clientHeight / (this.ortho.top * 2); }
   /** The camera follows this point and heading, which trail the robot like a weight on a damped spring. */
@@ -203,14 +244,31 @@ export class FieldScene {
     this.f.set(Math.cos(c.a), Math.sin(c.a), 0); this.want.set(c.x, c.y, 0); return this.want;
   }
   private f = new V(); private want = new V(); private look = new V();
-  render(dt: number, now = performance.now()) {
-    this.advance(dt, now); if (this.hidden) return;
+  private filmed = false;
+  /** Lends the drawing to a video of this size. The live picture rests until `end`. */
+  film(w: number, y: number, v: View) {
+    const old = { view: this.view, ratio: this.r.getPixelRatio(), pos: this.persp.position.clone(), aim: this.orbit.target.clone() }; let first = true; if (v !== this.view) this.setView(v); this.orbit.enabled = false; this.filmed = true; this.r.setPixelRatio(1); this.size(w, y, false); this.cam.fresh = true;
+    return {
+      /** Draws the moment `k` of the way from `a` to `b`, `dt` seconds after the one before. Copy the canvas at once: it does not keep the picture. */
+      shot: (a: Float32Array, b: Float32Array, k: number, dt: number) => { this.show(a, b, k); this.draw(first ? 10 : dt); first = false; return this.dom; },
+      end: () => { this.filmed = false; this.r.setPixelRatio(old.ratio); this.setView(old.view); if (old.view === 'free') { this.persp.position.copy(old.pos); this.orbit.target.copy(old.aim); this.orbit.update(); } this.resize(); },
+    };
+  }
+  render(dt: number, now = performance.now()) { if (this.filmed) return; this.advance(dt, now); if (this.hidden) return; if (quality() === 'auto' && this.pace.tick(dt * 1000)) this.step(); this.draw(dt); }
+  private draw(dt: number) {
+    this.effects.tick(dt);
     const k = 1 - Math.exp(-dt * 6), b = this.base;
-    if (this.view === 'driver') { this.persp.position.copy(this.eye); this.want.copy(this.aim); if (b) this.want.lerp(b.position, 0.15); this.look.lerp(this.want, k); this.persp.lookAt(this.look); }
+    if (this.attract) { const s = performance.now() / 1000, t = s * (this.calm ? 0 : 0.045) - 2, n = this.staged ? Math.floor(s / CUT) % 4 : 0, k = (s % CUT) / CUT; // circles, low along the wall, beside a robot, high over a corner
+      if (n === 1) { this.persp.fov = 44; this.persp.position.set(-1.5 + k * 1.1, -2.5, 0.75); this.persp.lookAt(0, 0, 0.12); } else if (n === 2 && b) { if (this.cutAt !== n) this.look.copy(b.position); this.look.lerp(b.position, 1 - Math.exp(-dt * 2.5)); this.persp.fov = 38; this.persp.position.set(this.look.x * 0.45 + Math.cos(t * 4) * 1.75, this.look.y * 0.45 + Math.sin(t * 4) * 1.75, 0.95); this.persp.lookAt(this.look.x, this.look.y, 0.15); } else if (n === 3) { this.persp.fov = 42; this.persp.position.set(2.5, -2.3 + k * 0.7, 2.3); this.persp.lookAt(0, 0, 0.05); } else { this.persp.fov = 40; this.persp.position.set(Math.cos(t) * 3.9, Math.sin(t) * 3.9, 1.75); this.persp.lookAt(0, 0, 0.1); } this.cutAt = n; const w = this.dom.clientWidth, ht = this.dom.clientHeight; if (w > 900) this.persp.setViewOffset(w, ht, -w * 0.17, 0, w, ht); this.persp.updateProjectionMatrix(); }
+    else if (this.view === 'driver') { this.persp.position.copy(this.eye); this.want.copy(this.aim); if (b) this.want.lerp(b.position, 0.15); this.look.lerp(this.want, k); this.persp.lookAt(this.look); }
     else if ((this.view === 'chase' || this.view === 'onboard') && b) {
       const on = this.view === 'onboard', p = this.chase(b, dt, on ? 0.025 : 0.1, on ? 0.035 : 0.2); this.persp.position.copy(p).addScaledVector(this.f, on ? -0.2 : -1.05); const out = Math.max(0, Math.abs(this.persp.position.x) - HALF, Math.abs(this.persp.position.y) - HALF), up = Math.min(1, out / 0.6); this.persp.position.setZ(on ? 0.52 : 0.85 + 0.45 * up * up * (3 - 2 * up)); this.look.copy(p).addScaledVector(this.f, on ? 0.75 : 0.35).setZ(on ? 0.05 : 0.12); this.persp.lookAt(this.look);
     } else this.orbit.update();
-    const plan = this.view === 'plan'; this.scene.fog = plan ? null : this.fog; this.r.render(this.scene, plan ? this.ortho : this.persp);
+    const plan = this.view === 'plan' && !this.attract; this.scene.fog = plan ? null : this.fog; this.shadows(); this.r.render(this.scene, plan ? this.ortho : this.persp);
   }
+  readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private circling = false; private cutAt = 0; /** a match plays behind the menu, so the camera changes its place now and then */ staged = false;
+  /** The picture is as plain as it gets, or was asked to be. */ get weak() { return this.pace.step >= STEPS.length - 1; }
+  /** The camera walks slowly around the field, behind the start screen. */
+  get attract() { return this.circling; } set attract(on: boolean) { if (on === this.circling) return; this.circling = on; if (!on) { this.persp.clearViewOffset(); this.setView(this.view); this.resize(); } }
   private fog = new THREE.Fog('#d3d8da', 9, 24);
 }

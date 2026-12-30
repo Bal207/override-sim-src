@@ -3,7 +3,7 @@ import load from '@mujoco/mujoco';
 import { Session } from '../src/core/session.ts';
 import { DEFAULT_ROBOT } from '../src/core/robot.ts';
 import { IN } from '../src/core/field.ts';
-import { sample } from '../src/ui/store.ts';
+import { sample } from './author.ts';
 it('picks a cup and pin off the floor and stacks them on the preload within 15 seconds', async () => {
   const mj = await load(), rt = sample.find(r => r.name === 'Three-piece stack')!, out: string[] = [];
   for (let seed = 1; seed <= 5; seed++) {

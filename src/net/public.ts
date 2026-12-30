@@ -1,11 +1,12 @@
 // Finding somebody to play with when no friend is around. There is no server that keeps a queue, so rooms that are open to
 // everybody call out at the meeting point. Whoever waits alone goes to a room that waits longer or has more people in it.
+import type { GameId } from '../games/game.ts';
 import { VERSION, type Size } from './messages.ts';
 import { Post, places, randomId, roomKeys, seal, unseal } from './meet.ts';
 
-export interface Offer { code: string; size: Size; free: number; people: number }
+export interface Offer { code: string; /** missing: Override */ game?: GameId; size: Size; free: number; people: number }
 /** Whether somebody alone in `mine` should go over to `other`. Both sides come to the same answer, so they never swap places. */
-export const better = (other: Offer, mine: Offer) => mine.people === 1 && other.code !== mine.code && other.size === mine.size && other.free > 0 && (other.people > 1 || other.code < mine.code);
+export const better = (other: Offer, mine: Offer) => mine.people === 1 && other.code !== mine.code && other.size === mine.size && (other.game ?? 'override') === (mine.game ?? 'override') && other.free > 0 && (other.people > 1 || other.code < mine.code);
 export class Caller {
   private post: Post | null = null; private over = false; private timer: ReturnType<typeof setInterval> | undefined; private keys: Awaited<ReturnType<typeof roomKeys>> | null = null; private toldAt = 0;
   constructor(private on: { /** the room of this page while it has a free place */ mine(): Offer | null; found(code: string): void }) {

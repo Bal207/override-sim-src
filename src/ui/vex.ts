@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { dress } from './look.ts';
 import { omniRollers, roundTread, smooth } from './shape.ts';
 import type { SensorKind, WheelType } from '../core/robot.ts';
-const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, ...o });
-const FINISH: Record<string, THREE.Material> = { plastic: std('#fff', { vertexColors: true, roughness: 0.46 }), rubber: std('#fff', { vertexColors: true, roughness: 0.78 }), metal: std('#fff', { vertexColors: true, metalness: 0.85, roughness: 0.3 }), screen: std('#fff', { vertexColors: true, roughness: 0.12 }) };
+const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => dress(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, ...o }));
+const FINISH: Record<string, THREE.Material> = { plastic: std('#fff', { vertexColors: true, roughness: 0.46 }), rubber: std('#fff', { vertexColors: true, roughness: 0.78 }), metal: std('#fff', { vertexColors: true, metalness: 0.92, roughness: 0.3 }), screen: std('#fff', { vertexColors: true, roughness: 0.12 }) };
 /** Gear cartridges are colour coded by output speed. The 5.5 W motor has none. */
 const CARTRIDGE: Record<number, THREE.Material> = { 100: std('#c8202f'), 200: std('#1f9a46'), 600: std('#1c63b7') };
-export const BLACK = std('#2f3133', { roughness: 0.46 }), ALU = std('#ccd0d3', { metalness: 0.78, roughness: 0.4 }), STEEL = std('#9ca1a5', { metalness: 0.85, roughness: 0.32 }), MAT = std('#3b3e41', { roughness: 0.95 }), FLEX = std('#55595c', { roughness: 0.8 }), LENS = std('#0b1016', { roughness: 0.08, metalness: 0.3 }), WHITE = std('#e6e8e9'), RED = std('#c8102e');
+export const BLACK = std('#2f3133', { roughness: 0.46 }), ALU = std('#ccd0d3', { metalness: 0.92, roughness: 0.42 }), STEEL = std('#a3a7aa', { metalness: 0.95, roughness: 0.27 }), MAT = std('#3b3e41', { roughness: 0.95 }), FLEX = std('#55595c', { roughness: 0.8 }), LENS = std('#0b1016', { roughness: 0.08, metalness: 0.3 }), WHITE = std('#e6e8e9'), RED = std('#c8102e');
 /** Moulded black plastic reflects about 3% of the light. The colours in the file are darker, which hides every edge. */
 function lift(g: THREE.BufferGeometry) { const c = g.attributes.color; if (!c) return g; const out = new Float32Array(c.count * 3); for (let i = 0; i < c.count; i++) { const q = [c.getX(i), c.getY(i), c.getZ(i)], k = Math.max(...q); q.forEach((v, j) => { out[i * 3 + j] = k < 0.03 ? Math.max(v, [0.029, 0.031, 0.033][j]) : v; }); } return g.setAttribute('color', new THREE.BufferAttribute(out, 3)); }
 const shapes = new Map<string, { geo: THREE.BufferGeometry; finish: string }[]>();

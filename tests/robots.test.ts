@@ -4,11 +4,24 @@ import { Session } from '../src/core/session.ts';
 import { DEFAULT_ROBOT, LIFT_NAMES, DRIVE_NAMES, driveGroups, holonomic, liftCartridge, liftPreset, power, problems, speedAlong, upgradeRobot, type DrivePreset, type LiftType, type RobotConfig } from '../src/core/robot.ts';
 import { driveRobot, exportCode, setLift, type Routine } from '../src/core/routine.ts';
 import { IN } from '../src/core/field.ts';
+import { robotTree } from '../src/core/parts.ts';
+import { PRESETS } from './mech-robots.ts';
+import { GAMES } from '../src/games/index.ts';
 let mj: MainModule; beforeAll(async () => { mj = await load(); });
 const withDrive = (p: DrivePreset): RobotConfig => { const c = structuredClone(DEFAULT_ROBOT); c.drive.preset = p; c.drive.groups = driveGroups(p); return c; };
 const withLift = (t: LiftType): RobotConfig => { const c = structuredClone(DEFAULT_ROBOT); c.lift = { ...c.lift, ...liftPreset(t), motors: c.lift.motors.map(m => ({ ...m, cartridge: liftCartridge(t) })) }; return c; };
 const open = (config: RobotConfig, routine?: Routine) => new Session(mj, { kind: 'practice', entries: [{ config, alliance: 'red', x: (routine?.start.x ?? -36) * IN, y: (routine?.start.y ?? 0) * IN, heading: routine?.start.heading ?? 0, routine, driver: 'none' }] });
 const drives = (Object.keys(DRIVE_NAMES) as DrivePreset[]).filter(p => p !== 'custom'), lifts = Object.keys(LIFT_NAMES) as LiftType[];
+describe('weight', () => {
+  const weighs = (c: RobotConfig) => robotTree(c).bodies.reduce((a, b) => a + b.kg, 0);
+  it.each(PRESETS.map(p => [p.id, p.make()] as const))('%s weighs what its settings say', (_, c) => { expect(weighs(c)).toBeCloseTo(c.massKg, 6); });
+  it.each(lifts)('with lift %s too', t => { const c = withLift(t); expect(weighs(c)).toBeCloseTo(c.massKg, 6); });
+  it.each(GAMES.flatMap(g => g.robots.map(r => [`${g.name}: ${r.name}`, r] as const)))('%s too', (_, c) => { expect(weighs(c)).toBeCloseTo(c.massKg, 6); });
+  it.each(lifts.filter(t => t !== 'none'))('rubber bands at 100%% carry the lift: %s', t => {
+    const c = withLift(t); c.lift.assist = 1; const s = open(c), r = s.sim.robots[0], at = (n: string) => s.sim.data.qfrc_bias[s.sim.joint('r0_' + n).v] as number, { lifting } = r as unknown as { lifting: number }, e = 0.001;
+    const weight = at('lift1') + robotTree(c).links.filter(l => l.b === 'lift1').reduce((a, l) => a + l.k * at(l.a), 0), bands = lifting * ((r.kin.height(e) - r.kin.height(-e)) / (2 * e)) * IN; s.dispose(); expect(bands / weight).toBeGreaterThan(0.9); expect(bands / weight).toBeLessThan(1.1);
+  });
+});
 describe('drivetrains', () => {
   it.each(drives)('%s is legal, stands level and drives as told', p => {
     const c = withDrive(p); expect(problems(c)).toEqual([]); const holo = holonomic(c); expect(holo).toBe(['x', 'mecanum', 'h', 'kiwi', 'x6'].includes(p));
@@ -49,4 +62,7 @@ describe('settings', () => {
   });
   it('exports LemLib calls for a tank drive', () => { const code = (d: 'tank4' | 'tank6', heading = 30) => exportCode({ name: 'A b', start: { x: 0, y: 0, heading: 0 }, steps: [{ t: 'move', x: 0, y: -20 }, { t: 'move', x: 10, y: 20, heading }] }, withDrive(d)), t = code('tank6'); expect(t).toContain('chassis.moveToPoint(0, -20, 5000, {.forwards = false});'); expect(t).toContain('chassis.moveToPose(10, 20, 30, 5000, {');
     for (const c of [code('tank4'), code('tank6', 90)]) { expect(c).toContain('chassis.moveToPoint(10, 20, 5000, {});'); expect(c).toMatch(/turnToHeading\((30|90), 2000\)/); } }); // on rollers alone, or to arrive sideways: straight there, then turn
+  it('exports JAR-Template and EZ-Template calls for a tank drive', () => { const rt: Routine = { name: 'A b', start: { x: 0, y: 0, heading: 0 }, steps: [{ t: 'move', x: 0, y: -20 }, { t: 'move', x: 10, y: 20, heading: 30 }, { t: 'turn', heading: 90 }] }, jar = exportCode(rt, withDrive('tank6'), 'JAR-Template'), ez = exportCode(rt, withDrive('tank6'), 'EZ-Template');
+    expect(jar).toContain('chassis.set_coordinates(0, 0, 0);'); expect(jar).toContain('chassis.drive_to_point(0, -20);'); expect(jar).toContain('chassis.drive_to_pose(10, 20, 30);'); expect(jar).toContain('chassis.turn_to_angle(90);'); expect(jar).not.toMatch(/pros::|NaN|undefined/); // VEXcode, not PROS
+    expect(ez).toContain('chassis.odom_xyt_set(0, 0, 0);'); expect(ez).toContain('chassis.pid_odom_set({{0, -20}, ez::rev, 127});'); expect(ez).toContain('chassis.pid_odom_set({{10, 20, 30}, ez::fwd, 127});'); expect(ez).toContain('chassis.pid_turn_set(90, 127);'); expect(ez).toContain('chassis.pid_wait();'); expect(ez).not.toMatch(/NaN|undefined/); });
 });

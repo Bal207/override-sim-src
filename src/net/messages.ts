@@ -6,9 +6,10 @@ import { active, type Routine, type Step } from '../core/routine.ts';
 import type { Pad } from '../core/session.ts';
 import type { LoadItem } from '../core/match.ts';
 import type { FromWorker, RobotView, Setup, Status } from '../worker/protocol.ts';
+import type { GameId, LoadRequest } from '../games/game.ts';
 
 /** Set in the page for the web, where an update leaves pages of different age open. */ declare const __BUILD__: number | undefined;
-export const VERSION: number = typeof __BUILD__ === 'number' ? __BUILD__ : 5;
+export const VERSION: number = typeof __BUILD__ === 'number' ? __BUILD__ : 6;
 /** Seconds between autonomous and driver control. */
 export const PAUSE = 3;
 /** The computer level that drives for somebody when the match has none of its own. */
@@ -22,35 +23,38 @@ export const tooManySensors = (r: RobotConfig) => { const n = r.sensors.length, 
 /** What a player's robot does in autonomous. The routine is the red one, whichever side they play. */
 export type Plan = { by: 'computer' } | { by: 'still' } | { by: 'routine'; routine: Routine };
 /** Without what only the editor needs. */
-export const slim = (r: Routine): Routine => ({ name: r.name.slice(0, 40), start: r.start, steps: active(r.steps).map(({ off: _off, note: _note, ...s }) => s as Step) });
+export const slim = (r: Routine): Routine => ({ ...(r.game && { game: r.game }), name: r.name.slice(0, 40), start: r.start, steps: active(r.steps).map(({ off: _off, note: _note, ...s }) => s as Step) });
 export const tooLong = (r: Routine) => r.steps.length > ROUTINE.steps || r.steps.reduce((n, s) => n + (s.t === 'path' ? s.points.length : 0), 0) > ROUTINE.allPoints || r.steps.some(s => s.t === 'path' && s.points.length > ROUTINE.points) || JSON.stringify(r).length > ROUTINE.chars;
 export type Size = 1 | 2; // robots per alliance
 export type ToServer =
   | { t: 'hello'; v: number; name: string; /** from an earlier `welcome`, to come back as the same player */ token?: string; /** the join secret, when the server is open to the internet */ secret?: string }
   | { t: 'name'; name: string }
-  | { t: 'queue'; size: Size; /** plays with computer robots when too few people come */ fill: Level | null; /** wants an autonomous period. A queue match has one when everybody in it does */ auton?: boolean; robot: RobotConfig }
-  | { t: 'create'; size: Size; fill: Level | null; auton?: boolean; robot: RobotConfig }
+  | { t: 'queue'; size: Size; /** plays with computer robots when too few people come */ fill: Level | null; /** wants an autonomous period. A queue match has one when everybody in it does */ auton?: boolean; /** the game to play; missing: Override */ game?: GameId; robot: RobotConfig }
+  | { t: 'create'; size: Size; fill: Level | null; auton?: boolean; /** the game to play; missing: Override */ game?: GameId; robot: RobotConfig }
   | { t: 'join'; code: string; robot: RobotConfig }
   | { t: 'side'; side: Alliance } | { t: 'fill'; fill: Level | null } | { t: 'size'; size: Size } | { t: 'auton'; on: boolean }
   | { t: 'bot'; seat: number; /** the computer for that seat, or null to take it away. Only the host of a room may do this */ level: Level | null }
   | { t: 'ready'; on: boolean; robot: RobotConfig; plan?: Plan }
+  | { /** the host shows somebody out */ t: 'kick'; seat: number } | { /** the host chooses another game */ t: 'game'; game: GameId } | { /** the host shows the room to everybody on this server, or hides it */ t: 'list'; on: boolean }
   | { t: 'leave' }
-  | { t: 'pad'; pad: Pad; /** over a line that loses and swaps messages: which one this is, and how often each button was pressed so far */ n?: number; hits?: number[] } | { t: 'load'; loader: number; item: LoadItem; color: 'any' | 'R' | 'B' | 'Y'; flip: boolean; grayUp: boolean } | { t: 'sleeve'; loader: number; up: boolean }
+  | { t: 'pad'; pad: Pad; /** over a line that loses and swaps messages: which one this is, and how often each button was pressed so far */ n?: number; hits?: number[] } | { t: 'load'; loader: number; item: LoadItem; color: 'any' | 'R' | 'B' | 'Y'; flip: boolean; grayUp: boolean } | { t: 'sleeve'; loader: number; up: boolean } | { /** a match load in the other games */ t: 'bring'; q: LoadRequest }
   | { t: 'ping'; at: number } | { t: 'got'; /** frames that arrived on this connection so far. Tells the server how far behind the line is */ n: number };
 export interface SeatView { side: Alliance; name: string | null; /** the computer plays it now */ ai: Level | null; /** a computer the host put on this seat */ bot: Level | null; /** the player here made the room and sets the match */ host: boolean; ready: boolean; online: boolean; you: boolean; robot: string }
-export interface RoomView { code: string; private: boolean; size: Size; fill: Level | null; /** begins with autonomous */ auton: boolean; phase: 'wait' | 'play' | 'over'; seats: SeatView[]; /** seconds left to press Ready */ left: number | null; /** every field is taken, so it starts later */ busy: boolean }
+export interface RoomView { code: string; private: boolean; game: GameId; size: Size; fill: Level | null; /** begins with autonomous */ auton: boolean; phase: 'wait' | 'play' | 'over'; seats: SeatView[]; /** seconds left to press Ready */ left: number | null; /** every field is taken, so it starts later */ busy: boolean; /** others on this server see it in their list */ listed: boolean }
+/** A room that anybody can join. */
+export interface OpenRoom { code: string; game: GameId; /** who made it */ name: string; /** null: not signed in */ rating: number | null; size: Size; people: number; free: number }
 export interface LobbyView {
   name: string; online: number; waiting: Record<Size, number>;
-  queue: { size: Size; place: number; waiting: number; fill: Level | null; auton: boolean; /** seconds until computer robots fill the gaps */ fillIn: number | null } | null;
-  room: RoomView | null; /** links others can join with. Only told to players on the host's own computer */ links: string[];
+  queue: { size: Size; place: number; waiting: number; game: GameId; fill: Level | null; auton: boolean; /** seconds until computer robots fill the gaps */ fillIn: number | null } | null;
+  room: RoomView | null; /** other rooms on this server that show themselves */ rooms: OpenRoom[]; /** links others can join with. Only told to players on the host's own computer */ links: string[];
 }
 export type FromServer =
   | { t: 'welcome'; v: number; token: string } | ({ t: 'lobby' } & LobbyView)
-  | { t: 'match'; setup: Setup; ready: Extract<FromWorker, { t: 'ready' }>; /** seconds until it starts. 0 when it already runs */ startsIn: number }
+  | { t: 'match'; /** 32 hex digits, the same for everybody in it */ id?: string; setup: Setup; ready: Extract<FromWorker, { t: 'ready' }>; /** seconds until it starts. 0 when it already runs */ startsIn: number }
   | { t: 'status'; full: boolean; /** what changed */ status: Partial<Status>; /** what changed about each robot */ robots?: Partial<RobotView>[] }
-  | { t: 'note'; text: string } | { t: 'pong'; at: number };
+  | { t: 'note'; text: string; /** why you could not get into a room */ join?: boolean } | { /** you had to leave the room */ t: 'out'; text: string } | { t: 'pong'; at: number };
 /** Reasons the server closes a connection for good. */
-export const CLOSED = { elsewhere: 4001, version: 4002, secret: 4003, abuse: 4004, full: 4005, stopped: 4006, /** the page with the room went away and may come back */ away: 4007, /** nobody answers to this code, no way between the two networks, the meeting point cannot be reached */ nobody: 4010, blocked: 4011, offline: 4012 } as const;
+export const CLOSED = { elsewhere: 4001, version: 4002, secret: 4003, abuse: 4004, full: 4005, stopped: 4006, /** the page with the room went away and may come back */ away: 4007, /** nobody answers to this code, no way between the two networks, the meeting point cannot be reached */ nobody: 4010, blocked: 4011, offline: 4012, /** no direct way, and the server has no allowance left today to pass things on */ used: 4013 } as const;
 
 // ---------- status ----------
 const DIGITS: Record<string, number> = { heading: 1, speed: 1, lift: 1, wrist: 0, volts: 1, slip: 0, rpm: 0, amps: 1, temp: 0 };

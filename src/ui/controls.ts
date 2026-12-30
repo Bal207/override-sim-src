@@ -1,8 +1,9 @@
 // What each key, button and stick does. Pure: no page, no devices, so all of it can be tested.
 // A profile only holds what the user changed. Everything else follows the defaults below.
 import { BTN } from '../core/session.ts';
-import { mechKeys, mechsOf } from '../core/mechs.ts';
+import { MECHS, mechKeys, mechsOf } from '../core/mechs.ts';
 import { hasClaw, type RobotConfig } from '../core/robot.ts';
+import { gameOf } from '../games/index.ts';
 
 export type Device = 'keys' | 'pad' | 'vex';
 /** The robot runs the built-in controls, or the user's own code, for which every device stands in for a V5 controller. */
@@ -22,7 +23,8 @@ export interface Profile { name: string; binds: Record<Device, Record<Mode, Bind
 export type View = 'driver' | 'chase' | 'onboard' | 'free' | 'plan';
 /** What "forward" means on robots that can drive sideways: a direction on the field, or the robot's own front. */
 export type Steer = 'field' | 'robot';
-export interface Controls { profiles: Profile[]; current: number; /** id of the gamepad to use when there are several */ use: string; /** for every profile */ steer: Record<View, Steer> }
+export type DriveMode = 'easy' | 'direct';
+export interface Controls { profiles: Profile[]; current: number; /** id of the gamepad to use when there are several */ use: string; /** for every profile */ steer: Record<View, Steer>; /** easy shapes keys and holds heading; direct passes sticks through */ driving: DriveMode }
 
 export const BUTTONS = Object.keys(BTN) as Button[], STICKS: Stick[] = ['LX', 'LY', 'RX', 'RY'], WAYS: Way[] = ['fwd', 'back', 'left', 'right', 'turnL', 'turnR', 'ryUp', 'ryDown'];
 export const MATCH: MatchAct[] = ['slow', 'load1', 'load2', 'sleeve1', 'sleeve2', 'camera', 'pause', 'reset', 'help'], TARGETS: Target[] = [...STICKS, ...WAYS, ...BUTTONS, ...MATCH];
@@ -52,7 +54,7 @@ export const usualSteer = (c: Controls) => { const d = defaultSteer(); return VI
 export const faceOf = (v: View, s: Steer, alliance: 'red' | 'blue', free: number): number | 'robot' => (s === 'robot' ? 'robot' : v === 'plan' ? 0 : v === 'free' ? (Math.round(free / 5) * 5) % 360 : alliance === 'red' ? 90 : 270);
 /** The same in words. */
 export const wayOf = (v: View, s: Steer) => (s === 'robot' ? 'the robot’s own front' : v === 'plan' ? 'up on the screen' : v === 'chase' || v === 'onboard' ? 'away from your driver station' : 'away from the camera');
-export const defaultControls = (): Controls => ({ profiles: [newProfile('Default')], current: 0, use: '', steer: defaultSteer() });
+export const defaultControls = (): Controls => ({ profiles: [newProfile('Default')], current: 0, use: '', steer: defaultSteer(), driving: 'easy' });
 export const profileOf = (c: Controls) => c.profiles[c.current] ?? c.profiles[0];
 export const inputsOf = (p: Profile, d: Device, m: Mode, t: Target): Input[] => p.binds[d][m][t] ?? DEFAULTS[d][m][t] ?? [];
 const same = (a: Input[], b: Input[]) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -76,8 +78,10 @@ export function readProfile(v: unknown, or = 'Profile'): Profile {
 }
 /** Saved settings of any age or state. Whatever cannot be used falls back to its default. */
 export function readControls(v: unknown, /** what views without a saved choice do */ steer = defaultSteer()): Controls {
-  const o = bag(v), way = bag(o.steer), l = (Array.isArray(o.profiles) ? o.profiles : []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).slice(0, 20), c: Controls = { profiles: [], current: 0, use: typeof o.use === 'string' ? o.use.slice(0, 200) : '', steer: Object.fromEntries(VIEWS.map(([k]) => [k, way[k] === 'field' || way[k] === 'robot' ? way[k] : steer[k]])) as Controls['steer'] };
-  for (const p of l) { const q = readProfile(p); q.name = freeName(c, q.name); c.profiles.push(q); } if (!c.profiles.length) return { ...defaultControls(), use: c.use, steer: c.steer };
+  const o = bag(v), way = bag(o.steer), l = (Array.isArray(o.profiles) ? o.profiles : []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).slice(0, 20);
+  const driving: DriveMode = o.driving === 'direct' ? 'direct' : 'easy';
+  const c: Controls = { profiles: [], current: 0, use: typeof o.use === 'string' ? o.use.slice(0, 200) : '', steer: Object.fromEntries(VIEWS.map(([k]) => [k, way[k] === 'field' || way[k] === 'robot' ? way[k] : steer[k]])) as Controls['steer'], driving };
+  for (const p of l) { const q = readProfile(p); q.name = freeName(c, q.name); c.profiles.push(q); } if (!c.profiles.length) return { ...defaultControls(), use: c.use, steer: c.steer, driving: c.driving };
   c.current = Math.round(within(o.current, 0, c.profiles.length - 1, 0)); return c;
 }
 export const freeName = (c: Controls, base: string) => { const has = (n: string) => c.profiles.some(p => p.name === n); if (!has(base)) return base; const b = base.replace(/ \d+$/, ''); let i = 2; while (has(`${b} ${i}`)) i++; return `${b} ${i}`; };
@@ -189,13 +193,13 @@ export function keyHelp(p: Profile, c: RobotConfig, m: Mode, d: 'pad' | 'vex' = 
     if (sticks.length && (usual || all(d, near))) { const left = sticks[0] === 'LX' !== st.swap; q = m === 'builtin' && st.style === 'tank' ? (sticks[0] === 'LX' ? 'Both sticks' : 'Sticks apart') : m === 'builtin' && st.style === 'arcade' && sticks[0] === 'RX' ? `${st.swap ? 'Right' : 'Left'} stick sideways` : left ? 'Left stick' : 'Right stick'; }
     return [all('keys', ts) && keys ? keys : (ts.includes('sleeve1') || ts.includes('slow')) && first('keys', ts) ? `Hold ${first('keys', ts).replace(' and ', ' or ')}` : first('keys', ts), q, does];
   };
-  const game: Row[] = [row(['load1', 'load2'], '1 and 2', '', 'Load your lower or upper loader')];
+  const else_ = c.game && c.game !== 'override' ? gameOf(c.game) : null, game: Row[] = else_ && !else_.loads ? [] : [row(['load1', 'load2'], '1 and 2', '', else_?.loads ?? 'Load your lower or upper loader')], sleeve = (r: Row): Row[] => (else_ ? [] : [r]);
   if (m === 'code') return [row(['fwd', 'left', 'back', 'right'], 'W A S D', 'Left stick', 'Drive', ['LX', 'LY']), row(['turnL', 'turnR'], 'Left and right arrows, or J L', 'Right stick', 'Turn', ['RX']), row(['R1', 'R2'], 'I and K', 'R1 and R2', 'Lift up and down'), row(['L1'], 'Space', 'L1', 'Open or close the claw'), row(['L2'], 'F', 'L2', 'Flip the wrist 180°'), row(['X'], 'G', 'X', 'Wrist to 90°'), row(['LEFT', 'RIGHT'], 'Q and E', 'D-pad left and right', 'Toggle roller'), ...game,
-    row(['sleeve1', 'sleeve2'], 'Hold 3 or 4', '', 'Raise that loader sleeve'), row(['pause'], 'P', '', 'Pause'), row(['reset'], 'R', '', 'Reset the field')];
-  const own = mechsOf(c).flatMap(q => mechKeys(q).filter(([k]) => q.keys[k]).map(([k, does]): Row => { const t = q.keys[k] as Button, one = (dev: Device) => { const i = inputsOf(p, dev, m, t)[0]; return i ? inputLabel(dev, i, brand) : ''; }; return [one('keys'), one(d), `${does}, ${lower(q.name)}`]; }));
+    ...sleeve(row(['sleeve1', 'sleeve2'], 'Hold 3 or 4', '', 'Raise that loader sleeve')), row(['pause'], 'P', '', 'Pause'), row(['reset'], 'R', '', 'Reset the field')];
+  const own = mechsOf(c).flatMap(q => mechKeys(q).filter(([k]) => q.keys[k]).map(([k, does]): Row => { const t = q.keys[k] as Button, one = (dev: Device) => { const i = inputsOf(p, dev, m, t)[0]; return i ? inputLabel(dev, i, brand) : ''; }; return [one('keys'), one(d), c.game === 'pushback' && MECHS[q.type].holds ? does : `${does}, ${lower(q.name)}`]; }));
   return [row(['fwd', 'left', 'back', 'right'], 'W A S D', 'Left stick', 'Drive. On a tank drive, A and D turn'.replace('A and D', join(['left', 'right'].map(t => first('keys', [t as Target]).split(', or ')[0] || 'nothing'))), ['LX', 'LY']), row(['turnL', 'turnR'], 'Q and E, or left and right arrows', 'Right stick', 'Turn', ['RX']),
     ...own, ...(c.lift.type !== 'none' ? [row(['R1', 'R2'], 'Up and down arrows, or I and K', 'RT and LT, or D-pad', 'Lift up and down')] : []),
     ...(hasClaw(c) ? [row(['L1'], 'C', 'B (right)', 'Open the claw. It closes by itself on a pin or cup between its fingers')] : []), ...(c.wrist.on ? [row(['L2'], 'F', 'X (left)', 'Flip the wrist 180°'), row(['X'], 'G', 'Y (top)', 'Wrist to 90°')] : []), ...(c.roller.on ? [row(['LEFT', 'RIGHT'], 'Z and X', 'LB and RB', 'Toggle roller')] : []),
-    row(['slow'], 'Hold Shift', '', 'Drive slowly'), ...game, row(['sleeve1', 'sleeve2'], 'Hold 3 or 4', '', 'Raise that loader sleeve by hand. It opens by itself when you drive up to it'), row(['camera'], 'V', '', 'Change the camera'), row(['pause'], 'P', '', 'Pause'), resetRow(row)];
+    row(['slow'], 'Hold Shift', '', 'Drive slowly'), ...game, ...sleeve(row(['sleeve1', 'sleeve2'], 'Hold 3 or 4', '', 'Raise that loader sleeve by hand. It opens by itself when you drive up to it')), row(['camera'], 'V', '', 'Change the camera'), row(['pause'], 'P', '', 'Pause'), resetRow(row)];
 }
 const resetRow = (row: (ts: Target[], keys: string, pad: string, does: string) => Row): Row => { const r = row(['reset'], 'R twice', '', 'Reset the field'); return [r[0] === 'R twice' || !r[0] ? r[0] : `${r[0].split(', or ')[0]} twice`, r[1], r[2]]; };

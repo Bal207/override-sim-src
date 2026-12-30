@@ -1,0 +1,1 @@
+{"name":"override-sim-cloud","private":true,"type":"module","scripts":{"check":"tsc --noEmit","test":"vitest run","dev":"wrangler dev --local"},"devDependencies":{"@cloudflare/workers-types":"^5.20261223.1","@types/node":"^26.6.12","@types/ws":"^8.18.2","esbuild":"^0.28.2","miniflare":"^5.20261217.1","typescript":"^7.1.2","vitest":"^5.1.2","wrangler":"^4.177.0","ws":"^8.23.4"}}

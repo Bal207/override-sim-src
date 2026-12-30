@@ -1,0 +1,13 @@
+{
+  // The server of Override Sim: profiles, leaderboards, matchmaking. Made for the free plan of Cloudflare Workers.
+  "name": "override-sim",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // tools/go-cloud.mjs makes a copy of this file with the real id of the database, outside of git.
+  "d1_databases": [{ "binding": "DB", "database_name": "override-sim", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "PIPE", "class_name": "Pipe" }, { "name": "VAULT", "class_name": "Vault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Pipe", "Vault"] }],
+  "vars": { "ORIGINS": "https://bal207.github.io http://localhost:5180 http://127.0.0.1:5180" },
+  "triggers": { "crons": ["17 4 * * *"] }
+}

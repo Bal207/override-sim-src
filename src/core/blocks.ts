@@ -18,9 +18,12 @@ export function idle(steps: Step[]): boolean[] { const out = steps.map(() => fal
 // ---------- copies of steps in another place ----------
 export type Change = (s: Step) => Step;
 const same: Change = s => s;
+/** A swing that was moved: its plan and its slip correction were tuned for the old place, so it is planned anew. */
+export const unplanned = (s: Extract<Step, { t: 'path' }>): Step => { const { from: _from, nudge: _nudge, ...q } = s; return q; };
 /** The same steps somewhere else on the field. Toggles and walls stay where they are. */
 export function shifted(s: Step, dx: number, dy: number): Step {
-  const on = <T extends XY>(p: T): T => ({ ...p, x: +(p.x + dx).toFixed(3), y: +(p.y + dy).toFixed(3) }), q: Step = s.t === 'move' ? on(s) : s.t === 'path' ? { ...on(s), points: s.points.map(on) } : s.t === 'turn' && s.at ? { ...s, at: on(s.at) } : s.t === 'call' ? { ...s, dx: (s.dx ?? 0) + dx, dy: (s.dy ?? 0) + dy } : s;
+  if (!dx && !dy) return s;
+  const on = <T extends XY>(p: T): T => ({ ...p, x: +(p.x + dx).toFixed(3), y: +(p.y + dy).toFixed(3) }), q: Step = s.t === 'move' ? on(s) : s.t === 'path' ? unplanned({ ...on(s), points: s.points.map(on) }) : s.t === 'turn' && s.at ? { ...s, at: on(s.at) } : s.t === 'call' ? { ...s, dx: (s.dx ?? 0) + dx, dy: (s.dy ?? 0) + dy } : s;
   const near = (c: NonNullable<Extract<Step, { t: 'until' }>['on']>): typeof c => (c.c === 'near' ? on(c) : c.c === 'all' || c.c === 'any' || c.c === 'not' ? { ...c, of: c.of.map(near) } : c); return unlink('on' in q && q.on ? ({ ...q, on: near(q.on) } as Step) : q, ['x', 'y', 'at.x', 'at.y', 'on.x', 'on.y']);
 }
 /** Takes shared values off numbers that a copy has changed. */

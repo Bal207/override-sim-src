@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import load from '@mujoco/mujoco';
 import { HALF, IN, LOADERS, type Alliance, type MatchKind } from '../src/core/field.ts';
 import { DEFAULT_ROBOT } from '../src/core/robot.ts';
-import { PRESETS } from '../src/core/presets.ts';
+import { PRESETS } from './mech-robots.ts';
 import { Session, type Entry } from '../src/core/session.ts';
 import { Packer, Unpacker } from '../src/net/messages.ts';
 import { HIDDEN, Picture } from '../src/worker/picture.ts';

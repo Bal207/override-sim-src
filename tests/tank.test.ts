@@ -47,6 +47,6 @@ describe('paths', () => {
   it('drives a curve backwards and arrives facing as asked', () => { const o = run(tank('tank6'), { ...from, heading: 210 }, [bend('profile', { dir: 'back', heading: 270 })]); expect(o.log[0]!.late).toBeFalsy(); expect(Math.hypot(o.x - 20, o.y - 16)).toBeLessThan(3); expect(Math.abs(o.heading - 270)).toBeLessThan(5); });
   it('exports and mirrors', () => {
     const r: Routine = { name: 'P', start: from, steps: [bend('profile'), bend('pursuit', { x: -20, wait: false })] }; expect(mirrored(mirrored(r))).toEqual(r);
-    for (const l of ['LemLib', 'HoloLib', 'RW-Template'] as const) { const t = exportCode(r, tank('tank6'), l); expect(t).toContain('P_profile1[][6]'); expect(t.indexOf('P_profile1[]')).toBeLessThan(t.indexOf('void P()')); expect(t).not.toMatch(/NaN|undefined/); }
+    for (const l of ['LemLib', 'HoloLib', 'RW-Template', 'EZ-Template', 'JAR-Template'] as const) { const t = exportCode(r, tank('tank6'), l); expect(t).toContain('P_profile1[][6]'); expect(t.indexOf('P_profile1[]')).toBeLessThan(t.indexOf('void P()')); expect(t).not.toMatch(/NaN|undefined/); }
   });
 });

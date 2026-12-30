@@ -1,0 +1,9364 @@
+{
+ "override-sim": 1,
+ "routines": [
+  {
+   "name": "Preload on red goal",
+   "start": {
+    "x": -60,
+    "y": -6,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "lift",
+     "height": 6
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -9,
+     "heading": 180
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -14.3,
+     "heading": 180,
+     "speed": 0.4
+    },
+    {
+     "t": "lift",
+     "height": 2.1
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -8,
+     "heading": 180,
+     "speed": 0.5
+    }
+   ]
+  },
+  {
+   "name": "Three-piece stack",
+   "start": {
+    "x": -60,
+    "y": -6,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "lift",
+     "height": 6
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -9,
+     "heading": 180
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -14.3,
+     "heading": 180,
+     "speed": 0.4
+    },
+    {
+     "t": "lift",
+     "height": 2.1
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -6,
+     "heading": 180,
+     "speed": 0.6
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "move",
+     "x": -40,
+     "y": 0,
+     "heading": 90
+    },
+    {
+     "t": "move",
+     "x": -32.75,
+     "y": 0,
+     "heading": 90,
+     "speed": 0.4
+    },
+    {
+     "t": "claw",
+     "closed": true
+    },
+    {
+     "t": "lift",
+     "height": 8
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -5,
+     "heading": 180,
+     "speed": 0.6
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -14.3,
+     "heading": 180,
+     "speed": 0.3
+    },
+    {
+     "t": "lift",
+     "height": 4.5
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "move",
+     "x": -47.09,
+     "y": -6,
+     "heading": 180,
+     "speed": 0.4
+    }
+   ]
+  },
+  {
+   "name": "High score, both quadrants",
+   "start": {
+    "x": -60,
+    "y": -6,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false,
+     "note": "Turn the west toggle red"
+    },
+    {
+     "t": "toggle",
+     "q": "W",
+     "color": "R"
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -57.54,
+       "y": -18.55
+      }
+     ],
+     "x": -56.34,
+     "y": -23.55,
+     "heading": 90,
+     "wait": false,
+     "note": "Preload on Red 2"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 2.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 2.45
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -59.34,
+       "y": -23.85
+      },
+      {
+       "x": -59.94,
+       "y": -27.55
+      },
+      {
+       "x": -59.94,
+       "y": -43.5
+      },
+      {
+       "x": -59.34,
+       "y": -46.8
+      }
+     ],
+     "x": -56.24,
+     "y": -47.09,
+     "heading": 90,
+     "wait": false,
+     "note": "Take the pin and cup beside it"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "claw",
+     "closed": true
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -57.54,
+       "y": -28.55
+      }
+     ],
+     "x": -56.34,
+     "y": -23.55,
+     "heading": 90,
+     "wait": false,
+     "note": "Stack them on Red 2"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.95
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -59.34,
+       "y": -23.85
+      },
+      {
+       "x": -59.94,
+       "y": -27.55
+      },
+      {
+       "x": -58.5,
+       "y": -44
+      },
+      {
+       "x": -48,
+       "y": -55.55
+      },
+      {
+       "x": -34,
+       "y": -56.8
+      },
+      {
+       "x": -25.5,
+       "y": -56.8
+      }
+     ],
+     "x": -23.6,
+     "y": -58.88,
+     "heading": 180,
+     "wait": false,
+     "note": "Take the pin out of the wall cup"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 7.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 7.45
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": true
+    },
+    {
+     "t": "lift",
+     "height": 11,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 6.5,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "lift",
+     "height": 11,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 6.5,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "lift",
+     "height": 11,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 9.5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -20,
+       "y": -58.6
+      },
+      {
+       "x": -14.5,
+       "y": -57
+      },
+      {
+       "x": -13.1,
+       "y": -51.5
+      }
+     ],
+     "x": -14.3,
+     "y": -47.09,
+     "heading": 270,
+     "wait": false,
+     "note": "Pin on Red 3"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 11
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 7.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 4.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.75
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -11.3,
+       "y": -46.6
+      },
+      {
+       "x": -10.7,
+       "y": -42.71
+      },
+      {
+       "x": -10.7,
+       "y": -27.44
+      },
+      {
+       "x": -11.3,
+       "y": -23.05
+      }
+     ],
+     "x": -14.4,
+     "y": -22.85,
+     "heading": 270,
+     "wait": false,
+     "note": "Take the second pin and cup"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "claw",
+     "closed": true
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -13.1,
+       "y": -41.34
+      }
+     ],
+     "x": -14.3,
+     "y": -46.34,
+     "heading": 270,
+     "wait": false,
+     "note": "Stack them on Red 3"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.95
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "move",
+     "x": -7,
+     "y": -47.2,
+     "heading": 270,
+     "through": true,
+     "note": "Turn the south toggle red"
+    },
+    {
+     "t": "lift",
+     "height": 3,
+     "wait": false
+    },
+    {
+     "t": "move",
+     "x": -6,
+     "y": -54,
+     "heading": 0,
+     "through": true,
+     "speed": 0.7
+    },
+    {
+     "t": "toggle",
+     "q": "S",
+     "color": "R"
+    }
+   ]
+  },
+  {
+   "name": "Six-wheel tank, one quadrant",
+   "start": {
+    "x": -60,
+    "y": -6,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false,
+     "note": "Turn the west toggle red"
+    },
+    {
+     "t": "toggle",
+     "q": "W",
+     "color": "R"
+    },
+    {
+     "t": "move",
+     "x": -35,
+     "y": -6,
+     "heading": 180,
+     "note": "Preload on Red 2"
+    },
+    {
+     "t": "move",
+     "x": -35,
+     "y": -23.55,
+     "heading": 270
+    },
+    {
+     "t": "move",
+     "x": -37.9,
+     "y": -23.55,
+     "heading": 270,
+     "speed": 0.6
+    },
+    {
+     "t": "lift",
+     "height": 2.1
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "lift",
+     "height": 10,
+     "note": "Take the pin and cup behind it"
+    },
+    {
+     "t": "move",
+     "x": -35,
+     "y": -23.55,
+     "dir": "back",
+     "heading": 90
+    },
+    {
+     "t": "move",
+     "x": -36.9,
+     "y": -23.55,
+     "dir": "back",
+     "heading": 90
+    },
+    {
+     "t": "lift",
+     "height": 1.1
+    },
+    {
+     "t": "move",
+     "x": -32.7,
+     "y": -23.55,
+     "heading": 90,
+     "speed": 0.6
+    },
+    {
+     "t": "claw",
+     "closed": true
+    },
+    {
+     "t": "lift",
+     "height": 8,
+     "wait": false
+    },
+    {
+     "t": "move",
+     "x": -35,
+     "y": -23.55,
+     "dir": "back",
+     "heading": 270,
+     "note": "Stack them on Red 2"
+    },
+    {
+     "t": "move",
+     "x": -37.9,
+     "y": -23.55,
+     "heading": 270,
+     "speed": 0.6
+    },
+    {
+     "t": "lift",
+     "height": 4.6
+    },
+    {
+     "t": "claw",
+     "closed": false
+    },
+    {
+     "t": "move",
+     "x": -35,
+     "y": -23.55,
+     "dir": "back"
+    }
+   ]
+  },
+  {
+   "name": "Drift tank, both quadrants",
+   "start": {
+    "x": -63,
+    "y": -3,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false,
+     "note": "Turn the west toggle red"
+    },
+    {
+     "t": "toggle",
+     "q": "W",
+     "color": "R"
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -40.55,
+     "y": -17.01,
+     "heading": 225,
+     "leave": -1.5,
+     "spin": "right",
+     "arrive": 1,
+     "wait": false,
+     "note": "Preload on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 5.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 16
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 2.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 2.45
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -30.09,
+     "y": -17.01,
+     "heading": 135,
+     "leave": 3,
+     "arrive": 4,
+     "wait": false,
+     "note": "Take the pin and cup behind it"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.35
+     },
+     "timeout": 3
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -40.55,
+     "y": -17.01,
+     "heading": 225,
+     "speed": 0.75,
+     "arrive": 1,
+     "wait": false,
+     "note": "Stack them on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 8,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 16
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.95
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -30.09,
+     "y": -6.54,
+     "heading": 45,
+     "leave": 3,
+     "arrive": 5,
+     "wait": false,
+     "note": "Take the pin out of the cup by the line, and shake the cup off"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 7.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.35
+     },
+     "timeout": 3
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 14,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 10,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 10.35
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 13.5,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 10,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 10.35
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 13.5,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 10,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 10.35
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 13.5,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 10,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 10.35
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 13.5,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -30.09,
+     "y": -53.63,
+     "heading": 45,
+     "speed": 0.75,
+     "arrive": 1,
+     "wait": false,
+     "note": "Pin on Red 3"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 12
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 7.8,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 4.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.75
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -40.55,
+     "y": -53.63,
+     "heading": 315,
+     "leave": 3,
+     "arrive": 4,
+     "wait": false,
+     "note": "Take the second pin and cup"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.35
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 14
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -17.01,
+     "y": -53.63,
+     "heading": 315,
+     "speed": 0.75,
+     "arrive": 1,
+     "wait": false,
+     "note": "Stack them on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 8,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 14
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.95
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -5,
+     "y": -62,
+     "heading": 0,
+     "leave": 3,
+     "arrive": -2,
+     "wait": false,
+     "note": "Turn the south toggle red"
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "toggle",
+     "q": "S",
+     "color": "R"
+    }
+   ]
+  },
+  {
+   "name": "Drift pair, west robot",
+   "start": {
+    "x": -63,
+    "y": -3,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 20
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "toggle",
+     "q": "W",
+     "color": "R"
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -47.09,
+     "y": -15.4,
+     "heading": 180,
+     "leave": -1.5,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Preload on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 5.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 2.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 2.45
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -29.31,
+     "y": -17.79,
+     "heading": 135,
+     "leave": 2,
+     "arrive": 4,
+     "speed": 0.85,
+     "firm": true,
+     "wait": false,
+     "note": "Take the pin and cup in front of the goal"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.35
+     },
+     "timeout": 3
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -52.85,
+     "y": -17.79,
+     "heading": 135,
+     "leave": 2,
+     "speed": 0.75,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Stack them on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 8,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.95
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -57.13,
+     "y": -23.55,
+     "heading": 270,
+     "leave": 2,
+     "spin": "left",
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Take the pin and cup at the wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 13,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "arrived"
+     },
+     "timeout": 3
+    },
+    {
+     "t": "move",
+     "x": -60.43,
+     "y": -23.55,
+     "heading": 270,
+     "speed": 1,
+     "timeout": 0.7,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 0.6
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -52.85,
+     "y": -17.79,
+     "heading": 135,
+     "leave": 2,
+     "speed": 0.75,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Stack them on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 14.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13.5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 11.45
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -57.13,
+     "y": 23.55,
+     "heading": 270,
+     "leave": 2,
+     "arrive": 1,
+     "spin": "right",
+     "firm": true,
+     "wait": false,
+     "note": "Take the pin and cup at the far wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 13,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "arrived"
+     },
+     "timeout": 3
+    },
+    {
+     "t": "move",
+     "x": -60.43,
+     "y": 23.55,
+     "heading": 270,
+     "speed": 1,
+     "timeout": 0.7,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 0.6
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -52.85,
+     "y": 17.79,
+     "heading": 45,
+     "leave": 2,
+     "speed": 0.75,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Put them on Red 1"
+    },
+    {
+     "t": "lift",
+     "height": 10.56,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 14
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 7.16,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 7.51
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    }
+   ]
+  },
+  {
+   "name": "Drift pair, south robot",
+   "start": {
+    "x": -3,
+    "y": -59,
+    "heading": 0
+   },
+   "steps": [
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 17
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "toggle",
+     "q": "S",
+     "color": "R"
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -15.4,
+     "y": -47.09,
+     "heading": 270,
+     "leave": -1.5,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Preload on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 5.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 2.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 2.45
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -41.33,
+     "y": -52.85,
+     "heading": 315,
+     "leave": 2,
+     "arrive": 4,
+     "speed": 0.7,
+     "firm": true,
+     "wait": false,
+     "note": "Take the pin and cup in the corner"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.35
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 14
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -17.79,
+     "y": -52.85,
+     "heading": 315,
+     "leave": 2,
+     "speed": 0.75,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Stack them on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 8,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 14
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 4.95
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -23.55,
+     "y": -57.13,
+     "heading": 180,
+     "leave": 2,
+     "spin": "right",
+     "arrive": 1,
+     "speed": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Take the pin and cup at the wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 13,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "arrived"
+     },
+     "timeout": 3
+    },
+    {
+     "t": "move",
+     "x": -23.55,
+     "y": -60.43,
+     "heading": 180,
+     "speed": 1,
+     "timeout": 0.7,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 0.6
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": -17.79,
+     "y": -52.85,
+     "heading": 315,
+     "leave": 2,
+     "speed": 0.75,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Stack them on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 14.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 14
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13.5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 11.45
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": 23.55,
+     "y": -57.13,
+     "heading": 180,
+     "leave": 2,
+     "arrive": 1,
+     "spin": "left",
+     "speed": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Take the pin and cup at the far wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 13,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "arrived"
+     },
+     "timeout": 3
+    },
+    {
+     "t": "move",
+     "x": 23.55,
+     "y": -60.43,
+     "heading": 180,
+     "speed": 1,
+     "timeout": 0.7,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 0.6
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 150
+    },
+    {
+     "t": "lift",
+     "height": 8.2,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2
+     },
+     "timeout": 1
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "points": [],
+     "x": 17.79,
+     "y": -52.85,
+     "heading": 45,
+     "leave": 2,
+     "speed": 0.75,
+     "arrive": 1,
+     "firm": true,
+     "wait": false,
+     "note": "Put them on Red 4"
+    },
+    {
+     "t": "lift",
+     "height": 10.56,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 3
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 7.16,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 7.51
+     },
+     "timeout": 1
+    },
+    {
+     "t": "wait",
+     "ms": 60
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 180
+    }
+   ]
+  },
+  {
+   "name": "Skills run, one minute",
+   "start": {
+    "x": -65.3,
+    "y": -5,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "group",
+     "name": "West toggle and the wall pins",
+     "n": 53,
+     "fold": true
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "wrist",
+     "deg": 180,
+     "wait": false
+    },
+    {
+     "t": "toggle",
+     "q": "W",
+     "color": "R",
+     "note": "Turn the west toggle"
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -61.54,
+       "y": -0.66
+      },
+      {
+       "x": -59.68,
+       "y": 4.06
+      },
+      {
+       "x": -56.27,
+       "y": 11.02
+      }
+     ],
+     "x": -52.48,
+     "y": 17.77,
+     "heading": 43,
+     "accel": 110,
+     "speed": 0.68,
+     "wait": false,
+     "timeout": 1.51,
+     "note": "Put it on Red 1"
+    },
+    {
+     "t": "lift",
+     "height": 8.92,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 4.62,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5.02
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -57.4,
+       "y": 13.2
+      },
+      {
+       "x": -58.13,
+       "y": 13.37
+      },
+      {
+       "x": -57.58,
+       "y": 22.7
+      }
+     ],
+     "x": -60.73,
+     "y": 23.55,
+     "heading": 270,
+     "accel": 70,
+     "speed": 0.64,
+     "wait": false,
+     "timeout": 1.96,
+     "note": "Take the pin at the west wall, north end"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6.94
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -58.99,
+       "y": 21.76
+      },
+      {
+       "x": -55.7,
+       "y": 16.86
+      }
+     ],
+     "x": -50.8,
+     "y": 16.57,
+     "heading": 28,
+     "accel": 84,
+     "speed": 0.55,
+     "wait": false,
+     "timeout": 1.43,
+     "note": "Pin 2 on Red 1"
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 10.22
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 7.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 7.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -56.21,
+       "y": -1.49
+      },
+      {
+       "x": -59.56,
+       "y": -23.72
+      }
+     ],
+     "x": -60.73,
+     "y": -23.55,
+     "heading": 270,
+     "accel": 91,
+     "speed": 0.77,
+     "wait": false,
+     "timeout": 2.19,
+     "note": "Take the pin at the west wall, south end"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6.43
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -59.1,
+       "y": -25.4
+      },
+      {
+       "x": -57.85,
+       "y": -28.8
+      }
+     ],
+     "x": -52.12,
+     "y": -29.64,
+     "heading": 39.5,
+     "accel": 79,
+     "speed": 0.91,
+     "wait": false,
+     "timeout": 1.41,
+     "note": "Put it on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 1.94
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 6.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 2.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 3
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "group",
+     "name": "First load, south wall and a middle pin",
+     "n": 63,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -54.11,
+       "y": -33.54
+      },
+      {
+       "x": -57.22,
+       "y": -42.43
+      },
+      {
+       "x": -58.92,
+       "y": -59.11
+      }
+     ],
+     "x": -60.3,
+     "y": -58.76,
+     "heading": 270,
+     "accel": 93,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.97,
+     "note": "Match load 1"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 8.5
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -55.29,
+       "y": -59
+      },
+      {
+       "x": -55.99,
+       "y": -53.41
+      },
+      {
+       "x": -57.63,
+       "y": -48.13
+      }
+     ],
+     "x": -47.92,
+     "y": -31.4,
+     "heading": 6,
+     "accel": 77,
+     "speed": 0.69,
+     "wait": false,
+     "timeout": 2.21,
+     "note": "Pin 2 on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 2
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 8.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 7.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -48.12,
+       "y": -33.29
+      },
+      {
+       "x": -37.9,
+       "y": -46.29
+      },
+      {
+       "x": -39.05,
+       "y": -58.06
+      },
+      {
+       "x": -23.76,
+       "y": -58.59
+      }
+     ],
+     "x": -23.55,
+     "y": -60.73,
+     "heading": 180,
+     "accel": 70,
+     "speed": 0.68,
+     "wait": false,
+     "timeout": 2.86,
+     "note": "Take the pin at the south wall, west end"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 5
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -24.9,
+       "y": -59.87
+      },
+      {
+       "x": -28.8,
+       "y": -57.21
+      }
+     ],
+     "x": -29.46,
+     "y": -52.32,
+     "heading": 48.5,
+     "accel": 83,
+     "speed": 0.57,
+     "wait": false,
+     "timeout": 1.4,
+     "note": "Put it on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 1.98
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 6.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 2.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 3
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -35.53,
+       "y": -57.91
+      },
+      {
+       "x": -36.3,
+       "y": -57.83
+      }
+     ],
+     "x": -41.5,
+     "y": -52.68,
+     "heading": 315,
+     "accel": 75,
+     "speed": 0.87,
+     "wait": false,
+     "timeout": 1.52,
+     "note": "Take the pin between the goals"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 9
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -35.07,
+       "y": -51.61
+      }
+     ],
+     "x": -29.94,
+     "y": -51.73,
+     "heading": 54,
+     "accel": 99,
+     "speed": 0.59,
+     "wait": false,
+     "timeout": 1.26,
+     "note": "Pin 2 on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 2.43
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 8.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 7.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "group",
+     "name": "Three loads on Red 2",
+     "n": 62,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -32.15,
+       "y": -53.69
+      },
+      {
+       "x": -39.05,
+       "y": -58.8
+      },
+      {
+       "x": -54.17,
+       "y": -59.19
+      }
+     ],
+     "x": -60.3,
+     "y": -58.76,
+     "heading": 270,
+     "accel": 93,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.86,
+     "note": "Match load 2"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 12.31
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -55.48,
+       "y": -58.58
+      }
+     ],
+     "x": -45.58,
+     "y": -31.3,
+     "heading": 349,
+     "accel": 105,
+     "speed": 0.77,
+     "wait": false,
+     "timeout": 1.84,
+     "note": "Pin 3 on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 15.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 14.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 11.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 11.5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -44.85,
+       "y": -44.84
+      },
+      {
+       "x": -45.05,
+       "y": -46.15
+      },
+      {
+       "x": -56.01,
+       "y": -58.3
+      }
+     ],
+     "x": -60.3,
+     "y": -58.76,
+     "heading": 270,
+     "accel": 103,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.82,
+     "note": "Match load 3"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 13.95
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -55.9,
+       "y": -58.74
+      }
+     ],
+     "x": -45.58,
+     "y": -31.3,
+     "heading": 349,
+     "accel": 98,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.88,
+     "note": "Pin 4 on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 21.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 20.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 17.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 18
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -44.85,
+       "y": -44.84
+      },
+      {
+       "x": -45.05,
+       "y": -46.15
+      },
+      {
+       "x": -56.01,
+       "y": -58.3
+      }
+     ],
+     "x": -60.3,
+     "y": -58.76,
+     "heading": 270,
+     "accel": 103,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.82,
+     "note": "Match load 4"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 19.43
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 0.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -55.9,
+       "y": -58.74
+      }
+     ],
+     "x": -45.58,
+     "y": -31.3,
+     "heading": 349,
+     "accel": 98,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.88,
+     "note": "Pin 5 on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 27,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 25.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 23.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 23.7
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "group",
+     "name": "Three loads on Red 3",
+     "n": 61,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -44.85,
+       "y": -44.84
+      },
+      {
+       "x": -45.05,
+       "y": -46.15
+      },
+      {
+       "x": -56.01,
+       "y": -58.3
+      }
+     ],
+     "x": -60.3,
+     "y": -58.76,
+     "heading": 270,
+     "accel": 103,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.82,
+     "note": "Match load 5"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 22.92
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -51.48,
+       "y": -59.32
+      }
+     ],
+     "x": -29.94,
+     "y": -51.73,
+     "heading": 54,
+     "accel": 94,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.82,
+     "note": "Pin 3 on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 15.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 14.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 11.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 11.5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -32.15,
+       "y": -53.69
+      },
+      {
+       "x": -39.05,
+       "y": -58.8
+      },
+      {
+       "x": -54.17,
+       "y": -59.19
+      }
+     ],
+     "x": -60.3,
+     "y": -58.76,
+     "heading": 270,
+     "accel": 93,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.86,
+     "note": "Match load 6"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 12.31
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -51.56,
+       "y": -59.57
+      },
+      {
+       "x": -37.35,
+       "y": -54.9
+      }
+     ],
+     "x": -29.94,
+     "y": -51.73,
+     "heading": 54,
+     "accel": 93,
+     "speed": 0.74,
+     "wait": false,
+     "timeout": 1.84,
+     "note": "Pin 4 on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 21.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 20.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 17.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 18
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -32.15,
+       "y": -53.69
+      },
+      {
+       "x": -39.05,
+       "y": -58.8
+      },
+      {
+       "x": -54.17,
+       "y": -59.19
+      }
+     ],
+     "x": -60.3,
+     "y": -58.76,
+     "heading": 270,
+     "accel": 93,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.86,
+     "note": "Match load 7"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 16.75
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 0.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -46.73,
+       "y": -59.23
+      },
+      {
+       "x": -32.64,
+       "y": -59.48
+      },
+      {
+       "x": -25.54,
+       "y": -57.49
+      }
+     ],
+     "x": -19.6,
+     "y": -53.93,
+     "heading": 330,
+     "accel": 104,
+     "speed": 0.78,
+     "wait": false,
+     "timeout": 1.89,
+     "note": "Pin 5 on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 27,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 25.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 23.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 23.7
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "group",
+     "name": "South toggle and the midfield goal",
+     "n": 41,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -19.08,
+       "y": -54.86
+      },
+      {
+       "x": -12.87,
+       "y": -60.59
+      }
+     ],
+     "x": -5,
+     "y": -63.85,
+     "heading": 0,
+     "accel": 110,
+     "speed": 0.64,
+     "wait": false,
+     "timeout": 1.31,
+     "note": "Turn the south toggle"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.5
+     },
+     "timeout": 3
+    },
+    {
+     "t": "toggle",
+     "q": "S",
+     "color": "R"
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 2.61,
+       "y": -61.31
+      },
+      {
+       "x": 11.05,
+       "y": -60.86
+      },
+      {
+       "x": 22.89,
+       "y": -58.38
+      }
+     ],
+     "x": 23.41,
+     "y": -60.73,
+     "heading": 179,
+     "accel": 69,
+     "speed": 0.72,
+     "wait": false,
+     "timeout": 2.12,
+     "note": "Take the pin at the south wall, east end"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 11.38
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 21.46,
+       "y": -58.76
+      },
+      {
+       "x": 16.99,
+       "y": -56.28
+      }
+     ],
+     "x": 16.45,
+     "y": -50.55,
+     "heading": 64,
+     "accel": 85,
+     "speed": 0.59,
+     "wait": false,
+     "timeout": 1.41,
+     "note": "Put it on Red 4"
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 5.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 15.14,
+       "y": -51.32
+      },
+      {
+       "x": 13.38,
+       "y": -51.71
+      },
+      {
+       "x": -13.17,
+       "y": -33.36
+      }
+     ],
+     "x": -17.5,
+     "y": -28.63,
+     "heading": 310,
+     "accel": 98,
+     "speed": 0.77,
+     "wait": false,
+     "timeout": 2.04,
+     "note": "Take the pin between the goals"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 9.97
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -5.46,
+       "y": -17.44
+      },
+      {
+       "x": 0.37,
+       "y": -11.45
+      }
+     ],
+     "x": 6.05,
+     "y": -5.08,
+     "heading": 310,
+     "accel": 102,
+     "speed": 0.99,
+     "wait": false,
+     "timeout": 1.6,
+     "note": "Put it on the midfield goal"
+    },
+    {
+     "t": "lift",
+     "height": 12.42,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 8.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 8.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "group",
+     "name": "Three pins on Blue 4",
+     "n": 60,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 7.7,
+       "y": -6.48
+      },
+      {
+       "x": 9.5,
+       "y": -6.86
+      },
+      {
+       "x": 17.62,
+       "y": 16.02
+      }
+     ],
+     "x": 18.58,
+     "y": 17.41,
+     "heading": 39,
+     "accel": 63,
+     "speed": 0.83,
+     "wait": false,
+     "timeout": 2.02,
+     "note": "Take the pin between the goals"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6.45
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 14.57,
+       "y": 22.3
+      },
+      {
+       "x": 10.86,
+       "y": 27.06
+      }
+     ],
+     "x": -15.72,
+     "y": 48.12,
+     "heading": 262.5,
+     "accel": 117,
+     "speed": 0.73,
+     "wait": false,
+     "timeout": 2.12,
+     "note": "Put it on Blue 4"
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 5.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 19.09,
+       "y": 55.57
+      },
+      {
+       "x": 23.85,
+       "y": 57.71
+      }
+     ],
+     "x": 23.55,
+     "y": 60.73,
+     "heading": 0,
+     "accel": 91,
+     "speed": 0.77,
+     "wait": false,
+     "timeout": 2.18,
+     "note": "Take the pin at the north wall, east end"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 8.93
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "N",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 23.72,
+       "y": 59.1
+      },
+      {
+       "x": 15.76,
+       "y": 54.31
+      },
+      {
+       "x": 1.72,
+       "y": 51.53
+      }
+     ],
+     "x": -15.92,
+     "y": 49.14,
+     "heading": 255,
+     "accel": 86,
+     "speed": 0.77,
+     "wait": false,
+     "timeout": 2.14,
+     "note": "Pin 2 on Blue 4"
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 10.22
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 7.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 7.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -12.11,
+       "y": 50.37
+      },
+      {
+       "x": -12.88,
+       "y": 54.94
+      },
+      {
+       "x": -15.47,
+       "y": 56.74
+      },
+      {
+       "x": -22.48,
+       "y": 57.85
+      }
+     ],
+     "x": -23.55,
+     "y": 60.73,
+     "heading": 0,
+     "accel": 73,
+     "speed": 0.83,
+     "wait": false,
+     "timeout": 1.9,
+     "note": "Take the pin at the north wall, west end"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 7.83
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "N",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "lift",
+     "height": 9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -21.34,
+       "y": 59.12
+      },
+      {
+       "x": -17.83,
+       "y": 57.54
+      }
+     ],
+     "x": -17.41,
+     "y": 52.06,
+     "heading": 231,
+     "accel": 90,
+     "speed": 0.56,
+     "wait": false,
+     "timeout": 1.4,
+     "note": "Pin 3 on Blue 4"
+    },
+    {
+     "t": "lift",
+     "height": 17.92,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 16.72
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 13.62,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 14.02
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    },
+    {
+     "t": "group",
+     "name": "North toggle and the last pin",
+     "n": 21,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": -13.1,
+       "y": 55.49
+      },
+      {
+       "x": -8.44,
+       "y": 58.89
+      }
+     ],
+     "x": 0.1,
+     "y": 63.85,
+     "heading": 180,
+     "accel": 101,
+     "speed": 0.75,
+     "wait": false,
+     "timeout": 1.4,
+     "note": "Turn the north toggle"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.5
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.5
+     },
+     "timeout": 3
+    },
+    {
+     "t": "toggle",
+     "q": "N",
+     "color": "B"
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 9.77,
+       "y": 60.34
+      },
+      {
+       "x": 19.92,
+       "y": 59
+      },
+      {
+       "x": 29.41,
+       "y": 57.41
+      },
+      {
+       "x": 39.29,
+       "y": 54.46
+      }
+     ],
+     "x": 41.5,
+     "y": 52.68,
+     "heading": 135,
+     "accel": 113,
+     "speed": 0.78,
+     "wait": false,
+     "timeout": 1.87,
+     "note": "Take the pin between the goals"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 17.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 100
+    },
+    {
+     "t": "path",
+     "mode": "profile",
+     "points": [
+      {
+       "x": 30.34,
+       "y": 41.1
+      },
+      {
+       "x": 24.75,
+       "y": 35.76
+      },
+      {
+       "x": 18.43,
+       "y": 29.41
+      }
+     ],
+     "x": -4.81,
+     "y": 6.27,
+     "heading": 142.5,
+     "accel": 127,
+     "wait": false,
+     "timeout": 2.05,
+     "note": "Pin 2 on the midfield goal"
+    },
+    {
+     "t": "lift",
+     "height": 14.42,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.8
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13.22
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "lift",
+     "height": 10.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 3
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 10.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 50
+    }
+   ]
+  },
+  {
+   "name": "Drift skills run, one minute",
+   "start": {
+    "x": -63,
+    "y": -3,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "group",
+     "name": "West toggle and Red 1",
+     "n": 39,
+     "fold": true
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 16
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "toggle",
+     "q": "W",
+     "color": "R",
+     "note": "Turn the west toggle"
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -44.98,
+     "y": 15.68,
+     "heading": 345,
+     "leave": -1.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -62.5,
+      "y": -3,
+      "heading": 90
+     },
+     "nudge": {
+      "x": 0.13,
+      "y": 0.11
+     },
+     "wait": false,
+     "timeout": 1.84,
+     "note": "Put it on Red 1"
+    },
+    {
+     "t": "wrist",
+     "deg": 180,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 3.54
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 8.92,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 4.62,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5.02
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -57.18,
+     "y": 23.55,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.8,
+     "points": [
+      {
+       "x": -53.3,
+       "y": 14.1
+      }
+     ],
+     "spin": "right",
+     "from": {
+      "x": -44.98,
+      "y": 15.68,
+      "heading": 345
+     },
+     "wait": false,
+     "timeout": 2.38,
+     "note": "Pin and cup at the north part of the west wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 4.89
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "arrived"
+     },
+     "timeout": 2.5
+    },
+    {
+     "t": "move",
+     "x": -60.48,
+     "y": 23.55,
+     "heading": 270,
+     "speed": 1,
+     "timeout": 0.7,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 0.6
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "lift",
+     "height": 9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -54.15,
+     "y": 19.47,
+     "heading": 60,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [
+      {
+       "x": -52.4,
+       "y": 20.3
+      }
+     ],
+     "spin": "right",
+     "from": {
+      "x": -60.48,
+      "y": 23.55,
+      "heading": 270
+     },
+     "nudge": {
+      "x": 0.15,
+      "y": 0.08
+     },
+     "wait": false,
+     "timeout": 1.78,
+     "note": "Put it on Red 1"
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 10.22
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 7.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 7.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "group",
+     "name": "Five pins on Red 2",
+     "n": 108,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.48,
+     "y": -23.55,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [
+      {
+       "x": -60.5,
+       "y": 7.5
+      },
+      {
+       "x": -56.7,
+       "y": -19.6
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": -54.15,
+      "y": 19.47,
+      "heading": 60
+     },
+     "wait": false,
+     "timeout": 2.56,
+     "note": "Pin and cup at the south part of the west wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 6.82
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -54.96,
+     "y": -25.66,
+     "heading": 75,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.8,
+     "points": [
+      {
+       "x": -59,
+       "y": -23
+      },
+      {
+       "x": -62.6,
+       "y": -24.5
+      }
+     ],
+     "spin": "right",
+     "from": {
+      "x": -60.48,
+      "y": -23.55,
+      "heading": 270
+     },
+     "wait": false,
+     "timeout": 1.78,
+     "note": "Put it on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 2.71
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 6.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 2.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 3
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 400
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -52.85,
+     "y": -41.33,
+     "heading": 135,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -54.96,
+      "y": -25.66,
+      "heading": 75
+     },
+     "nudge": {
+      "x": -0.57,
+      "y": -0.69
+     },
+     "wait": false,
+     "timeout": 1.66,
+     "note": "Pin and cup on the field"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 15.91
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 20
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -49.2,
+     "y": -31.42,
+     "heading": 15,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.8,
+     "points": [
+      {
+       "x": -53,
+       "y": -36.4
+      },
+      {
+       "x": -54.4,
+       "y": -36.3
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": -52.85,
+      "y": -41.33,
+      "heading": 135
+     },
+     "nudge": {
+      "x": 0.06,
+      "y": 0.01
+     },
+     "wait": false,
+     "timeout": 1.87,
+     "note": "Put it on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 2.06
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 8.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 7.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.05,
+     "y": -58.76,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 0.8,
+     "points": [],
+     "from": {
+      "x": -49.2,
+      "y": -31.42,
+      "heading": 15
+     },
+     "wait": false,
+     "timeout": 1.87,
+     "note": "Pin and cup from the loader"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 11.13
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -49.2,
+     "y": -31.42,
+     "heading": 15,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -60.05,
+      "y": -58.76,
+      "heading": 270
+     },
+     "wait": false,
+     "timeout": 1.78,
+     "note": "Put it on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 15.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 14.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 11.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 11.5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.05,
+     "y": -58.76,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 0.8,
+     "points": [],
+     "from": {
+      "x": -49.2,
+      "y": -31.42,
+      "heading": 15
+     },
+     "wait": false,
+     "timeout": 1.87,
+     "note": "Pin and cup from the loader"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 11.13
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -49.2,
+     "y": -31.42,
+     "heading": 15,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.8,
+     "points": [],
+     "from": {
+      "x": -60.05,
+      "y": -58.76,
+      "heading": 270
+     },
+     "nudge": {
+      "x": 0.44,
+      "y": -0.02
+     },
+     "wait": false,
+     "timeout": 1.9,
+     "note": "Put it on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 21.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 20.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 17.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 18
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.05,
+     "y": -58.76,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 7,
+     "speed": 1,
+     "points": [
+      {
+       "x": -46.6,
+       "y": -45.2
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": -49.2,
+      "y": -31.42,
+      "heading": 15
+     },
+     "wait": false,
+     "timeout": 1.78,
+     "note": "Pin and cup from the loader"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 23.94
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 0.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -49.2,
+     "y": -31.42,
+     "heading": 15,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.8,
+     "points": [],
+     "from": {
+      "x": -60.05,
+      "y": -58.76,
+      "heading": 270
+     },
+     "nudge": {
+      "x": 0.44,
+      "y": -0.02
+     },
+     "wait": false,
+     "timeout": 1.9,
+     "note": "Put it on Red 2"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 27,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 25.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 500
+    },
+    {
+     "t": "lift",
+     "height": 23.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 23.7
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "group",
+     "name": "South toggle and five pins on Red 3",
+     "n": 116,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -23.55,
+     "y": -60.48,
+     "heading": 180,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [
+      {
+       "x": -35,
+       "y": -51.7
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": -49.2,
+      "y": -31.42,
+      "heading": 15
+     },
+     "wait": false,
+     "timeout": 2.53,
+     "note": "Pin and cup at the south wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 13.61
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 16
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -2,
+     "y": -62,
+     "heading": 0,
+     "leave": 4,
+     "firm": true,
+     "arrive": -2,
+     "speed": 0.8,
+     "points": [],
+     "from": {
+      "x": -23.55,
+      "y": -60.48,
+      "heading": 180
+     },
+     "wait": false,
+     "timeout": 2.86,
+     "note": "Turn the south toggle"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 7
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "toggle",
+     "q": "S",
+     "color": "R"
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -21.44,
+     "y": -54.96,
+     "heading": 345,
+     "leave": -1.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [
+      {
+       "x": -1.9,
+       "y": -64.7
+      },
+      {
+       "x": -15.6,
+       "y": -59.8
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": -2,
+      "y": -65.2,
+      "heading": 0
+     },
+     "nudge": {
+      "x": -0.06,
+      "y": 0.02
+     },
+     "wait": false,
+     "timeout": 1.87,
+     "note": "Put it on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 5.05
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 6.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 2.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 3
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.05,
+     "y": -58.76,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [
+      {
+       "x": -20.5,
+       "y": -59.8
+      },
+      {
+       "x": -44,
+       "y": -57.4
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": -21.44,
+      "y": -54.96,
+      "heading": 345
+     },
+     "nudge": {
+      "x": -0.37,
+      "y": 0.33
+     },
+     "wait": false,
+     "timeout": 1.93,
+     "note": "Pin and cup from the loader"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 24.31
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -30.61,
+     "y": -51.17,
+     "heading": 60,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -60.05,
+      "y": -58.76,
+      "heading": 270
+     },
+     "nudge": {
+      "x": -0.06,
+      "y": -0.05
+     },
+     "wait": false,
+     "timeout": 1.69,
+     "note": "Put it on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 4.82
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 8.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 7.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 4.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.05,
+     "y": -58.76,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -30.61,
+      "y": -51.17,
+      "heading": 60
+     },
+     "nudge": {
+      "x": -0.14,
+      "y": -0.39
+     },
+     "wait": false,
+     "timeout": 1.69,
+     "note": "Pin and cup from the loader"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 17.38
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -30.61,
+     "y": -51.17,
+     "heading": 60,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -60.05,
+      "y": -58.76,
+      "heading": 270
+     },
+     "nudge": {
+      "x": 0.11,
+      "y": -0.1
+     },
+     "wait": false,
+     "timeout": 1.69,
+     "note": "Put it on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 15.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 14.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 11.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 11.5
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.05,
+     "y": -58.76,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -30.61,
+      "y": -51.17,
+      "heading": 60
+     },
+     "nudge": {
+      "x": -0.27,
+      "y": -0.2
+     },
+     "wait": false,
+     "timeout": 1.69,
+     "note": "Pin and cup from the loader"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 17.38
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -30.61,
+     "y": -51.17,
+     "heading": 60,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.8,
+     "points": [],
+     "from": {
+      "x": -60.05,
+      "y": -58.76,
+      "heading": 270
+     },
+     "nudge": {
+      "x": 0.39,
+      "y": -0.21
+     },
+     "wait": false,
+     "timeout": 1.75,
+     "note": "Put it on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 21.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 20.7
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 17.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 18
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -60.05,
+     "y": -58.76,
+     "heading": 270,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [],
+     "from": {
+      "x": -30.61,
+      "y": -51.17,
+      "heading": 60
+     },
+     "nudge": {
+      "x": -0.18,
+      "y": -0.52
+     },
+     "wait": false,
+     "timeout": 1.69,
+     "note": "Pin and cup from the loader"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 24.45
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 0.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "W",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 15
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -30.61,
+     "y": -51.17,
+     "heading": 60,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.6,
+     "points": [],
+     "from": {
+      "x": -60.05,
+      "y": -58.76,
+      "heading": 270
+     },
+     "nudge": {
+      "x": 0.05,
+      "y": 0.1
+     },
+     "wait": false,
+     "timeout": 1.9,
+     "note": "Put it on Red 3"
+    },
+    {
+     "t": "lift",
+     "height": 2.4,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 4.4
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 27,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 25.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 500
+    },
+    {
+     "t": "lift",
+     "height": 23.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 23.7
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "group",
+     "name": "Midfield",
+     "n": 79,
+     "fold": true
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -17.79,
+     "y": -29.31,
+     "heading": 315,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [
+      {
+       "x": -34.1,
+       "y": -46.7
+      },
+      {
+       "x": -16.1,
+       "y": -35.7
+      }
+     ],
+     "spin": "right",
+     "from": {
+      "x": -30.61,
+      "y": -51.17,
+      "heading": 60
+     },
+     "nudge": {
+      "x": -0.31,
+      "y": -0.27
+     },
+     "wait": false,
+     "timeout": 2.74,
+     "note": "Pin and cup on the field"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 19.59
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 5.9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 17
+     },
+     "wall": "S",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "lift",
+     "height": 9.6,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 8.8
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": -2.11,
+     "y": -7.87,
+     "heading": 15,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [
+      {
+       "x": -10.7,
+       "y": -28.8
+      }
+     ],
+     "spin": "right",
+     "from": {
+      "x": -17.79,
+      "y": -29.31,
+      "heading": 315
+     },
+     "nudge": {
+      "x": 0.03,
+      "y": 0.02
+     },
+     "wait": false,
+     "timeout": 1.78,
+     "note": "Put it on the midfield goal"
+    },
+    {
+     "t": "lift",
+     "height": 12.42,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 8.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 8.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": 17.79,
+     "y": 17.79,
+     "heading": 45,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [
+      {
+       "x": 5.5,
+       "y": -10.3
+      }
+     ],
+     "spin": "right",
+     "from": {
+      "x": -2.11,
+      "y": -7.87,
+      "heading": 15
+     },
+     "nudge": {
+      "x": 0.89,
+      "y": -0.3
+     },
+     "wait": false,
+     "timeout": 2.29,
+     "note": "Pin and cup on the field"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 16.66
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": 4.07,
+     "y": 7.06,
+     "heading": 210,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [],
+     "spin": "right",
+     "from": {
+      "x": 17.79,
+      "y": 17.79,
+      "heading": 45
+     },
+     "nudge": {
+      "x": -0.06,
+      "y": -0.1
+     },
+     "wait": false,
+     "timeout": 1.6,
+     "note": "Put it on the midfield goal"
+    },
+    {
+     "t": "lift",
+     "height": 14.42,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 13.22
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 10.12,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 10.52
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": 41.33,
+     "y": 41.33,
+     "heading": 45,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 4,
+     "speed": 1,
+     "points": [
+      {
+       "x": 11.9,
+       "y": 16.2
+      },
+      {
+       "x": 26.9,
+       "y": 29.9
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": 4.07,
+      "y": 7.06,
+      "heading": 210
+     },
+     "nudge": {
+      "x": 1.56,
+      "y": -0.79
+     },
+     "wait": false,
+     "timeout": 2.05,
+     "note": "Pin and cup on the field"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "lift",
+     "height": 11.5,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 23.73
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 1.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.4
+     },
+     "timeout": 0.9
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": 4.07,
+     "y": 7.06,
+     "heading": 210,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [],
+     "spin": "left",
+     "from": {
+      "x": 41.33,
+      "y": 41.33,
+      "heading": 45
+     },
+     "nudge": {
+      "x": 1.69,
+      "y": -1.13
+     },
+     "wait": false,
+     "timeout": 2.02,
+     "note": "Put it on the midfield goal"
+    },
+    {
+     "t": "lift",
+     "height": 20.92,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 19.72
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 70
+    },
+    {
+     "t": "lift",
+     "height": 16.62,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 17.02
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": 23.55,
+     "y": 57.18,
+     "heading": 0,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 1,
+     "points": [
+      {
+       "x": 11.4,
+       "y": 22.6
+      },
+      {
+       "x": 13.4,
+       "y": 55
+      }
+     ],
+     "spin": "left",
+     "from": {
+      "x": 4.07,
+      "y": 7.06,
+      "heading": 210
+     },
+     "wait": false,
+     "timeout": 2.47,
+     "note": "Pin and cup at the north wall"
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "driven",
+      "inches": 3.6
+     },
+     "timeout": 1
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "open": 3.1,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 16.26
+     },
+     "timeout": 4
+    },
+    {
+     "t": "lift",
+     "height": 0.3,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "arrived"
+     },
+     "timeout": 2.5
+    },
+    {
+     "t": "move",
+     "x": 23.55,
+     "y": 60.48,
+     "heading": 0,
+     "speed": 1,
+     "timeout": 0.7,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.6
+     },
+     "timeout": 0.6
+    },
+    {
+     "t": "claw",
+     "closed": true,
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 13
+     },
+     "wall": "N",
+     "wait": false
+    },
+    {
+     "t": "fix",
+     "at": {
+      "kind": "distance",
+      "port": 16
+     },
+     "wall": "E",
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 110
+    },
+    {
+     "t": "lift",
+     "height": 9,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 2.2
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "path",
+     "mode": "swing",
+     "x": 2.11,
+     "y": 7.87,
+     "heading": 195,
+     "leave": 3.5,
+     "firm": true,
+     "arrive": 1,
+     "speed": 0.8,
+     "points": [
+      {
+       "x": 21.9,
+       "y": 59.7
+      },
+      {
+       "x": 15.3,
+       "y": 56.7
+      }
+     ],
+     "spin": "right",
+     "from": {
+      "x": 23.55,
+      "y": 60.48,
+      "heading": 0
+     },
+     "nudge": {
+      "x": -0.23,
+      "y": -0.12
+     },
+     "wait": false,
+     "timeout": 3.43,
+     "note": "Put it on the midfield goal"
+    },
+    {
+     "t": "lift",
+     "height": 26.62,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "left",
+      "inches": 0.3
+     },
+     "timeout": 4
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "gt",
+      "inches": 25.42
+     },
+     "timeout": 1.5
+    },
+    {
+     "t": "wait",
+     "ms": 900
+    },
+    {
+     "t": "lift",
+     "height": 22.32,
+     "wait": false
+    },
+    {
+     "t": "until",
+     "on": {
+      "c": "lift",
+      "cmp": "lt",
+      "inches": 22.72
+     },
+     "timeout": 0.8
+    },
+    {
+     "t": "wait",
+     "ms": 30
+    },
+    {
+     "t": "claw",
+     "closed": false,
+     "wait": false
+    },
+    {
+     "t": "wait",
+     "ms": 80
+    }
+   ]
+  },
+  {
+   "name": "Win point, near half: near long goal and lower center",
+   "game": "pushback",
+   "start": {
+    "x": -45.78,
+    "y": -12,
+    "heading": 180
+   },
+   "steps": [
+    {
+     "t": "game",
+     "act": "pushback:load",
+     "set": {
+      "loader": "1",
+      "n": 3,
+      "sec": 2
+     }
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "1",
+      "end": "red",
+      "n": 10,
+      "sec": 1.8
+     }
+    },
+    {
+     "t": "mech",
+     "id": 1,
+     "act": "run",
+     "v": 100,
+     "wait": false
+    },
+    {
+     "t": "move",
+     "x": -36,
+     "y": -22.5
+    },
+    {
+     "t": "move",
+     "x": -20,
+     "y": -22.5
+    },
+    {
+     "t": "mech",
+     "id": 1,
+     "act": "run",
+     "v": 0,
+     "wait": false
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "3",
+      "end": "red",
+      "n": 10,
+      "sec": 4
+     }
+    }
+   ]
+  },
+  {
+   "name": "Win point, far half: far long goal and upper center",
+   "game": "pushback",
+   "start": {
+    "x": -45.78,
+    "y": 12,
+    "heading": 0
+   },
+   "steps": [
+    {
+     "t": "game",
+     "act": "pushback:load",
+     "set": {
+      "loader": "0",
+      "n": 3,
+      "sec": 2
+     }
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "0",
+      "end": "red",
+      "n": 10,
+      "sec": 1.8
+     }
+    },
+    {
+     "t": "mech",
+     "id": 1,
+     "act": "run",
+     "v": 100,
+     "wait": false
+    },
+    {
+     "t": "move",
+     "x": -36,
+     "y": 22.5
+    },
+    {
+     "t": "move",
+     "x": -20,
+     "y": 22.5
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "2",
+      "end": "red",
+      "n": 10,
+      "sec": 4
+     }
+    }
+   ]
+  },
+  {
+   "name": "Skills: four loaders, two long goals",
+   "game": "pushback",
+   "start": {
+    "x": -45.78,
+    "y": -12,
+    "heading": 180
+   },
+   "steps": [
+    {
+     "t": "game",
+     "act": "pushback:load",
+     "set": {
+      "loader": "1",
+      "n": 6,
+      "sec": 3
+     }
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "1",
+      "end": "red",
+      "n": 10,
+      "sec": 4
+     }
+    },
+    {
+     "t": "move",
+     "x": -41,
+     "y": -36
+    },
+    {
+     "t": "move",
+     "x": -41,
+     "y": 36
+    },
+    {
+     "t": "game",
+     "act": "pushback:load",
+     "set": {
+      "loader": "0",
+      "n": 6,
+      "sec": 3
+     }
+    },
+    {
+     "t": "move",
+     "x": -41,
+     "y": 36
+    },
+    {
+     "t": "move",
+     "x": -41,
+     "y": -36
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "1",
+      "end": "red",
+      "n": 10,
+      "sec": 4
+     }
+    },
+    {
+     "t": "move",
+     "x": -38,
+     "y": -33
+    },
+    {
+     "t": "move",
+     "x": 38,
+     "y": -33
+    },
+    {
+     "t": "game",
+     "act": "pushback:load",
+     "set": {
+      "loader": "3",
+      "n": 6,
+      "sec": 3
+     }
+    },
+    {
+     "t": "move",
+     "x": 41,
+     "y": -36
+    },
+    {
+     "t": "move",
+     "x": 41,
+     "y": 36
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "0",
+      "end": "blue",
+      "n": 10,
+      "sec": 4
+     }
+    },
+    {
+     "t": "game",
+     "act": "pushback:load",
+     "set": {
+      "loader": "2",
+      "n": 6,
+      "sec": 3
+     }
+    },
+    {
+     "t": "game",
+     "act": "pushback:score",
+     "set": {
+      "goal": "0",
+      "end": "blue",
+      "n": 10,
+      "sec": 4
+     }
+    },
+    {
+     "t": "move",
+     "x": 38,
+     "y": 33
+    },
+    {
+     "t": "move",
+     "x": -38,
+     "y": 12
+    },
+    {
+     "t": "game",
+     "act": "pushback:park",
+     "set": {
+      "zone": "red"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Solo win point",
+   "game": "highstakes",
+   "start": {
+    "x": -61,
+    "y": 24,
+    "heading": 270
+   },
+   "steps": [
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -23,
+      "y": 23.5,
+      "speed": 80
+     },
+     "note": "First goal, for the preload"
+    },
+    {
+     "t": "mech",
+     "id": 1,
+     "act": "run",
+     "v": 100
+    },
+    {
+     "t": "game",
+     "act": "highstakes:drop",
+     "set": {
+      "inches": 4
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": 0,
+      "n": 2,
+      "speed": 90
+     },
+     "note": "Blue lies below red here. The hooks throw blue out"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -23,
+      "y": -23.5,
+      "speed": 80
+     },
+     "note": "Second goal"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     },
+     "note": "Third ring"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ladder",
+     "set": {
+      "side": "own-near",
+      "level": 0,
+      "speed": 90
+     },
+     "note": "Touches the ladder until the end"
+    }
+   ]
+  },
+  {
+   "name": "Goal rush",
+   "game": "highstakes",
+   "start": {
+    "x": -61,
+    "y": -35.8,
+    "heading": 90
+   },
+   "steps": [
+    {
+     "t": "move",
+     "x": -17,
+     "y": -35.8,
+     "note": "Between its own goal and the rings"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:rush",
+     "set": {
+      "x": 0,
+      "y": -47.1,
+      "inches": 8,
+      "speed": 100
+     },
+     "note": "The goal on the line, before the opponents get there"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -8,
+      "y": -45,
+      "speed": 80
+     },
+     "note": "Clamps it, for the preload"
+    },
+    {
+     "t": "mech",
+     "id": 1,
+     "act": "run",
+     "v": 100
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     },
+     "note": "Second ring"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:drop",
+     "set": {
+      "inches": 3
+     }
+    },
+    {
+     "t": "move",
+     "x": -36,
+     "y": -33,
+     "note": "Around its own goal"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": 0,
+      "n": 2,
+      "speed": 90
+     },
+     "note": "Third ring. Blue lies below red here, and the hooks throw blue out"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -21,
+      "y": -18.5,
+      "speed": 80
+     },
+     "note": "Its own goal"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ladder",
+     "set": {
+      "side": "own-near",
+      "level": 0,
+      "speed": 90
+     },
+     "note": "Touches the ladder until the end"
+    }
+   ]
+  },
+  {
+   "name": "Skills run with wall stakes",
+   "game": "highstakes",
+   "start": {
+    "x": -61,
+    "y": 24,
+    "heading": 270
+   },
+   "steps": [
+    {
+     "t": "game",
+     "act": "highstakes:stake",
+     "set": {
+      "stake": "own",
+      "speed": 90
+     },
+     "note": "The preload on the red wall stake"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -47.1,
+      "y": 23.6,
+      "speed": 80
+     },
+     "note": "First goal"
+    },
+    {
+     "t": "mech",
+     "id": 1,
+     "act": "run",
+     "v": 100
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": 23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": 58.9,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -58.9,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:corner",
+     "set": {
+      "side": "own-far",
+      "speed": 100
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -47.1,
+      "y": -23.6,
+      "speed": 80
+     },
+     "note": "Second goal"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": -23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": -58.9,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -58.9,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:corner",
+     "set": {
+      "side": "own-near",
+      "speed": 100
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 0,
+      "y": -58.9,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:stake",
+     "set": {
+      "stake": "near",
+      "speed": 90
+     },
+     "note": "This ring goes on the neutral stake"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": -23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": 47.1,
+      "y": 0,
+      "speed": 80
+     },
+     "note": "Third goal, two rings are on the hooks"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": 23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 47.1,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:corner",
+     "set": {
+      "side": "other-far",
+      "speed": 100
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 0,
+      "y": 58.9,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:stake",
+     "set": {
+      "stake": "far",
+      "speed": 90
+     },
+     "note": "The other neutral stake"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ladder",
+     "set": {
+      "side": "other-far",
+      "level": 1,
+      "speed": 90
+     }
+    }
+   ]
+  },
+  {
+   "name": "Skills run",
+   "game": "highstakes",
+   "start": {
+    "x": -61,
+    "y": 24,
+    "heading": 270
+   },
+   "steps": [
+    {
+     "t": "game",
+     "act": "highstakes:stake",
+     "set": {
+      "stake": "own",
+      "speed": 90
+     },
+     "note": "The preload on the red wall stake"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -47.1,
+      "y": 23.6,
+      "speed": 80
+     },
+     "note": "First goal"
+    },
+    {
+     "t": "mech",
+     "id": 1,
+     "act": "run",
+     "v": 100
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": 23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": 58.9,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -58.9,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:corner",
+     "set": {
+      "side": "own-far",
+      "speed": 100
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": -47.1,
+      "y": -23.6,
+      "speed": 80
+     },
+     "note": "Second goal"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": -23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -23.6,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -47.1,
+      "y": -58.9,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": -58.9,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:corner",
+     "set": {
+      "side": "own-near",
+      "speed": 100
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 0,
+      "y": -58.9,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:stake",
+     "set": {
+      "stake": "near",
+      "speed": 90
+     },
+     "note": "This ring goes on the neutral stake"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": -47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": -23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:goal",
+     "set": {
+      "x": 47.1,
+      "y": 0,
+      "speed": 80
+     },
+     "note": "Third goal, two rings are on the hooks"
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": 23.6,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 23.6,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ring",
+     "set": {
+      "x": 47.1,
+      "y": 47.1,
+      "n": 1,
+      "speed": 90
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:corner",
+     "set": {
+      "side": "other-far",
+      "speed": 100
+     }
+    },
+    {
+     "t": "game",
+     "act": "highstakes:ladder",
+     "set": {
+      "side": "other-far",
+      "level": 3,
+      "speed": 90
+     }
+    }
+   ]
+  }
+ ]
+}

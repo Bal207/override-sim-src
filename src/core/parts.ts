@@ -1,14 +1,14 @@
 // The robot as a tree of bodies and simple shapes. The physics model and the 3D view are both built from this list,
 // so everything that looks solid is solid.
 import { IN, TOGGLE_Z } from './field.ts';
-import { channel, mechBodies, mechKg, mechsOf } from './mechs.ts';
-import { DR_GAP, HAND, MOUNT, hasClaw, isArm, liftKin, outline, ratedRpm, pistonsOf, wheels, type MotorDef, type RobotConfig, type Wheel, type WheelType } from './robot.ts';
+import { PLUGINS, channel, mechBodies, mechKg, mechsOf, startBox } from './mechs.ts';
+import { DR_GAP, HAND, MOUNT, clawBands, clawMotor, hasClaw, isArm, liftKin, outline, ratedRpm, pistonsOf, wheels, type MotorDef, type RobotConfig, type Wheel, type WheelType } from './robot.ts';
 
 /** `part` draws the real VEX part named in `part`; `beam` is aluminium channel, angle or plate cut to the box. */
-export type Look = 'beam' | 'steel' | 'pad' | 'flex' | 'wheel' | 'part' | 'clear';
+export type Look = 'beam' | 'steel' | 'pad' | 'flex' | 'wheel' | 'part' | 'clear' | 'band';
 type V = [number, number, number];
 /** Box: d = full lengths. Cylinder along y: d = [radius, length, 0]. `r` turns about x, then y, then z in degrees. */
-export interface Geom { s: 'box' | 'cyl'; p: V; d: V; r?: V; look?: Look; hit?: boolean; extra?: string; wheel?: number;
+export interface Geom { s: 'box' | 'cyl'; p: V; d: V; r?: V; look?: Look; hit?: boolean; /** solid to the field, the floor and other robots, but not to pins and cups: what it meets is carried or taken, never pushed */ noPieces?: boolean; extra?: string; wheel?: number;
   /** flex wheels along the roller */ wheels?: number; part?: string; rpm?: number; /** side a channel's flanges point to */ open?: 1 | -1; scale?: V; /** a gear on this wheel's shaft and the motor gear that drives it */ gear?: { teeth: number; y: number }; /** turns with wheel `by`, `k` times as far */ spin?: { by: number; k: number } }
 export interface Joint { name: string; type: 'slide' | 'hinge'; axis: V; lo: number; hi: number; free?: boolean; damping: number; armature: number; stiffness?: number }
 /** `tilt` is a turn about y in radians; positive points the nose down. */
@@ -27,8 +27,12 @@ export function gearPair(ratio: number, maxTeeth = 84): [number, number] | null 
   for (const a of GEARS) for (const b of GEARS) if (a <= maxTeeth && b <= maxTeeth) { const c = Math.abs(a / b / ratio - 1) + (a + b) / 4000; if (c < e) { e = c; best = [a, b]; } } return best;
 }
 const hit = { hit: true }, sides = [1, -1];
+/** Weight of the lift itself as the motors feel it: the carriage in full, and each part below it by how far it rises with it. */
+export function liftedKg(c: RobotConfig): number {
+  const l = c.lift, m = l.stageKg, n = liftKin(c).stages; if (l.type === 'none') return 0; if (l.type === 'dr4b') return m + m / 4 + 0.15 / 2 + (m * 3) / 4; if (l.type === 'arm') return m; /* what it carries turns with it and sits nearer than the claw */ return isArm(l.type) ? m * 1.5 : m + (m * (n - 1)) / 2;
+}
 export function robotTree(c: RobotConfig): RobotTree {
-  const o = outline(c), dx = o.front - 0.155, rx = o.tail + 0.155, l = c.lift, kin = liftKin(c), arm = isArm(l.type), W = o.half, py = Math.min(0.125, W - 0.045);
+  const o = outline(c), dx = o.front - 0.155, rx = o.tail + 0.155, l = c.lift, kin = liftKin(c), arm = isArm(l.type), W = o.half, py = Math.min(0.125, W - 0.045), back = (v => v < 0 ? v - 0.009 : 0)(Math.min(0, startBox(c)[0][0] - (o.tail - 0.013)));
   const bodies: Body[] = [], links: RobotTree['links'] = [], ghosts: RobotTree['ghosts'] = [];
   const mechs = mechsOf(c), grab = hasClaw(c), claw = grab ? 0.35 : 0.01, added = mechs.reduce((a, m) => a + mechKg(m), 0), moving = l.type === 'none' ? 0 : l.type === 'dr4b' ? 3 : kin.stages > 2 ? 3 : l.type === 'elevator' ? 1 : 2, kg = Math.max(1, c.massKg - moving * l.stageKg - claw - (c.roller.on ? 0.15 : 0) - added);
   const size = ((o.front * 2) ** 2 + (W * 2) ** 2) / (0.31 ** 2 + 0.34 ** 2);
@@ -55,8 +59,8 @@ export function robotTree(c: RobotConfig): RobotTree {
   bodies.push({ name: 'base', parent: null, p: [0, 0, 0], kg, com: [-0.02, 0, c.comHeightIn * IN], inertia: [kg * 0.0125 * size, kg * 0.0125 * size, kg * 0.019 * size], geoms: g });
   // ---- toggle roller at the back ----
   if (c.roller.on) {
-    for (const s of sides) g.push(b(-0.125 + rx, s * 0.1, TOGGLE_Z / 2 + 0.01, 0.0127, 0.0127, TOGGLE_Z - 0.12, 'beam', hit)); g.push(b(-0.115 + rx, 0, TOGGLE_Z - 0.05, 0.0127, 0.2, 0.0254, 'beam', hit));
-    bodies.push({ name: 'roller_arm', parent: 'base', p: [-0.14 + rx, 0, TOGGLE_Z], joint: { name: 'spring', type: 'slide', axis: [1, 0, 0], lo: 0, hi: 0.03, damping: 8, armature: 0.02, stiffness: 600 }, kg: 0.05, com: [0, 0, 0], inertia: [2e-5, 2e-5, 2e-5], geoms: sides.map(s => b(0.012, s * 0.09, -0.01, 0.03, 0.004, 0.0254)) });
+    for (const s of sides) g.push(b(-0.125 + rx + back, s * 0.1, TOGGLE_Z / 2 + 0.01, 0.0127, 0.0127, TOGGLE_Z - 0.12, 'beam', hit)); g.push(b(-0.115 + rx + back, 0, TOGGLE_Z - 0.05, 0.0127, 0.2, 0.0254, 'beam', hit));
+    bodies.push({ name: 'roller_arm', parent: 'base', p: [-0.14 + rx + back, 0, TOGGLE_Z], joint: { name: 'spring', type: 'slide', axis: [1, 0, 0], lo: 0, hi: 0.03, damping: 8, armature: 0.02, stiffness: 600 }, kg: 0.05, com: [0, 0, 0], inertia: [2e-5, 2e-5, 2e-5], geoms: sides.map(s => b(0.012, s * 0.09, -0.01, 0.03, 0.004, 0.0254)) });
     bodies.push({ name: 'roller', parent: 'roller_arm', p: [0, 0, 0], joint: { name: 'roll', type: 'hinge', axis: [0, 1, 0], lo: 0, hi: 0, free: true, damping: 5e-4, armature: 0 }, kg: 0.1, com: [0, 0, 0], inertia: [4e-5, 5e-5, 4e-5],
       geoms: [{ s: 'cyl', p: [0, 0, 0], d: [0.028, 0.1, 0], look: 'flex', hit: true, extra: `priority="2" friction="${c.roller.mu} .005 .0005" solref=".006 1"` }, { s: 'cyl', p: [0, 0, 0], d: [0.004, 0.2, 0], look: 'steel' }] });
   }
@@ -95,15 +99,21 @@ export function robotTree(c: RobotConfig): RobotTree {
   bodies.push({ name: 'carriage', parent, p: at, tilt: tilt || undefined, joint, kg: l.stageKg, com: [0.1 + shift[0], 0, 0.05 + shift[2]], inertia: [0.003, 0.003, 0.003], geoms: cg.map(S) });
   // ---- claw ----
   bodies.push({ name: 'wrist', parent: 'carriage', p: [0.16 + shift[0], 0, shift[2]], joint: c.wrist.on && grab ? { name: 'wrist', type: 'hinge', axis: [1, 0, 0], lo: -190 * (Math.PI / 180), hi: 190 * (Math.PI / 180), damping: 0.02, armature: 0.004 } : undefined, kg: grab ? claw - 0.16 : claw, com: [0.01, 0, 0], inertia: [2e-4, 1e-4, 1e-4],
-    geoms: !grab ? [] : [b(0.012, 0, 0, 0.008, 0.14, 0.032, 'beam', hit), ...(c.claw.drive === 'motor' ? [motor(c.claw.motor, 0.004, 0.022, -0.034, [0, 0, 0])] : [P('cylinder', 0, 0, -0.024, [0, 0, 0], { scale: [1, 0.55, 1] })])] });
+    geoms: !grab ? [] : [b(0.012, 0, 0, 0.008, 0.14, 0.032, 'beam', hit), ...(clawMotor(c) ? [motor(c.claw.motor, 0.004, 0.022, -0.034, [0, 0, 0])] : [P('cylinder', 0, 0, -0.024, [0, 0, 0], { scale: [1, 0.55, 1] })]), ...(clawBands(c) ? [0.022, 0.028].map(z => b(0.018, 0, z, 0.0025, 0.1, 0.0025, 'band')) : []), ...(c.claw.drive === 'ratchet' ? sides.map(s => P('gear24', 0.012, s * 0.0127, 0.02, [90, 0, 0])) : [])] });
   const grip = `priority="2" friction="${c.claw.mu} .01 .001" condim="6" solref=".004 1"`;
   if (grab) for (const s of sides) bodies.push({ name: s > 0 ? 'fingerL' : 'fingerR', parent: 'wrist', p: [HAND.x - 0.06, s * 0.058, 0], joint: { name: s > 0 ? 'fL' : 'fR', type: 'slide', axis: [0, -s, 0], lo: 0, hi: 0.05, damping: 6, armature: 0.05 }, kg: 0.08, com: [0, 0, 0], inertia: [4e-5, 4e-5, 4e-5],
     geoms: [...[-1, 1].map((k): Geom => b(k * 0.0155, 0, 0, 0.038, 0.006, 0.042, 'pad', { hit: true, extra: grip, r: [0, 0, -k * s * 25] })), b(-0.036, s * 0.0105, 0, 0.05, 0.003, 0.0127)] });
   if (grab) links.push({ a: 'fR', b: 'fL', k: 1 });
   mechs.forEach((_, k) => { const q = mechBodies(c, k); bodies.push(...q.bodies); links.push(...q.links); });
   for (const side of ['front', 'back'] as const) { const ch = channel(c, side); if (ch) bodies[0].geoms = bodies[0].geoms.flatMap(q => notch(q, side === 'front' ? [o.front - ch.deep, 9] : [-9, o.tail + ch.deep], [ch.y - ch.half, ch.y + ch.half])); }
+  // A mechanism that runs through the whole robot: the frame is split in two, and what stood in the middle moves onto the sides.
+  const way = Math.max(0, ...mechs.map(m => PLUGINS[m.type]?.through ?? 0)); if (way) bodies[0].geoms = bodies[0].geoms.flatMap(q => { const room = q.part && ASIDE[q.part]; return room ? [{ ...q, p: [q.p[0], room > 0 ? way + room : -way + room, Math.max(q.p[2], deck + 0.004)] as V }] : notch(q, [-9, 9], [-way, way]); });
+  // The frame takes what is left of the weight in the settings, so the whole robot weighs just that, whatever is built on.
+  const over = bodies.reduce((a, q) => a + q.kg, 0) - c.massKg; if (Math.abs(over) > 1e-6) { const f = bodies[0], to = Math.max(1, f.kg - over), k = to / f.kg; f.kg = to; f.inertia = f.inertia.map(v => v * k) as V; }
   return { bodies, links, ghosts };
 }
+/** How far beside a channel through the robot these go, to the left or the right. */
+const ASIDE: Record<string, number> = { brain: 0.052, radio: -0.03, battery: -0.06, reservoir: -0.06, solenoid: -0.03 };
 /** Cuts the channel of a recessed intake out of a chassis part: what is left of a straight beam or box on either side of it. */
 function notch(q: Geom, x: [number, number], y: [number, number]): Geom[] {
   if (q.s !== 'box' || q.look === 'part' || q.r?.some(v => v) || q.p[2] - q.d[2] / 2 > 0.2) return [q]; const x0 = q.p[0] - q.d[0] / 2, x1 = q.p[0] + q.d[0] / 2, y0 = q.p[1] - q.d[1] / 2, y1 = q.p[1] + q.d[1] / 2; if (x1 <= x[0] || x0 >= x[1] || y1 <= y[0] || y0 >= y[1]) return [q];

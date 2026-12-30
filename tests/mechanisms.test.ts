@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import load from '@mujoco/mujoco';
 import { Rig, BIT } from './rig.ts';
 import { MAX_MECHS, MECHS, canToggle, cleanMech, newMech, notes, type Mechanism, type MechType } from '../src/core/mechs.ts';
-import { PRESETS } from '../src/core/presets.ts';
+import { PRESETS } from './mech-robots.ts';
 import { DEFAULT_ROBOT, motorsOf, problems, upgradeRobot, type MotorDef, type RobotConfig } from '../src/core/robot.ts';
 import { robotTree } from '../src/core/parts.ts';
 import { Session } from '../src/core/session.ts';

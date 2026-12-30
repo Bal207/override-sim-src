@@ -109,8 +109,9 @@ export function condProblem(q: Cond, c: RobotConfig, busy: boolean, lift: number
 }
 const other = { lt: 'gt', gt: 'lt', yes: 'yes', no: 'no' } as const, half = (d: number) => (d + 180) % 360;
 /** The condition for the turned (blue) or mirrored copy of a routine. */
-export function turnCond(q: Cond, how: 'half' | 'mirror'): Cond {
+export function turnCond(q: Cond, how: 'half' | 'mirror' | 'side'): Cond {
   if (isMany(q)) return { ...q, of: q.of.map(k => turnCond(k, how)) };
+  if (how === 'side') { if (q.c === 'near') return { ...q, x: -q.x || 0 }; if (q.c === 'heading') return { ...q, deg: (((360 - q.deg) % 360) + 360) % 360 }; if (q.c !== 'sensor') return q; if (q.read === 'red' || q.read === 'blue') return { ...q, read: q.read === 'red' ? 'blue' : 'red' }; return (q.at.kind === 'gps' && q.read === 'x') || q.read === 'turned' || q.read === 'rate' || q.read === 'roll' ? { ...q, cmp: other[q.cmp], ...(q.v === undefined ? {} : { v: -q.v || 0 }) } : q; }
   if (q.c === 'near') return how === 'half' ? { ...q, x: -q.x || 0, y: -q.y || 0 } : { ...q, x: q.y, y: q.x }; if (q.c === 'heading') return { ...q, deg: how === 'half' ? half(q.deg) : (((90 - q.deg) % 360) + 360) % 360 }; if (q.c !== 'sensor') return q;
   const flip = (): Cond => ({ ...q, cmp: other[q.cmp], ...(q.v === undefined ? {} : { v: -q.v || 0 }) });
   if (how === 'half') { if (q.at.kind === 'gps' && (q.read === 'x' || q.read === 'y')) return flip(); return q.read === 'red' ? { ...q, read: 'blue' } : q.read === 'blue' ? { ...q, read: 'red' } : q; }

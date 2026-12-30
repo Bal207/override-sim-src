@@ -4,10 +4,25 @@ import { quadAlliance, startLayout, HALF, IN, QUADS, LOADERS, LOADER_BORE, CUP_H
 import { V5Motor, Battery, type MotorMode } from './motor.ts';
 import { MechSim } from './mechsim.ts';
 import { MECHS, mechKg, mechsOf, riding } from './mechs.ts';
-import { CLAW_RACK, CLAW_WIDE, clawPart, clawTurn, hasClaw, holonomic, liftKin, motorsOf, ratioOf, wheels, type LiftKin, type MotorDef, type RobotPlacement, type Wheel } from './robot.ts';
+import { liftedKg } from './parts.ts';
+import { HARD, Ratchet } from './ratchet.ts';
+import { CLAW_RACK, CLAW_WIDE, RATCHET_RACK, RATCHET_TURN, bandForce, clawAir, clawPart, clawTurn, hasClaw, holonomic, liftKin, motorsOf, ratioOf, wheels, type LiftKin, type MotorDef, type RobotPlacement, type Wheel } from './robot.ts';
 import { SensorRig } from './sensors.ts';
+import type { Game, World } from '../games/game.ts';
 
 export const DT = 0.001, TICK = 10; // physics steps per 10 ms device tick
+/** MuJoCo gives a fresh typed-array view on every read of these fields. Cache the view, and fetch it again only if WebAssembly memory has grown. */
+const VIEW_FIELDS = ['qpos', 'qvel', 'xpos', 'xquat', 'xmat', 'qfrc_applied', 'xfrc_applied', 'geom_xpos', 'geom_xmat', 'sensordata', 'cvel', 'qacc'] as const;
+function cacheViews(d: MjData) {
+  const proto = Object.getPrototypeOf(d) as object;
+  for (const name of VIEW_FIELDS) {
+    const desc = Object.getOwnPropertyDescriptor(proto, name); if (!desc?.get) continue;
+    const get = desc.get, set = desc.set; let view: Float64Array | undefined;
+    Object.defineProperty(d, name, { configurable: true, enumerable: true,
+      get() { if (!view || view.buffer.byteLength === 0) view = get.call(d) as Float64Array; return view; },
+      set(v) { get.call(d); set?.call(d, v); } });
+  }
+}
 export type Rng = () => number;
 export function rng(seed: number): Rng {
   let a = seed >>> 0;
@@ -16,7 +31,7 @@ export function rng(seed: number): Rng {
 export const gauss = (r: Rng) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 export type V3 = [number, number, number];
 export interface ObjState { p: V3; axis: V3 }
-interface Free { body: number; q: number; v: number }
+export interface Free { body: number; q: number; v: number }
 
 /** One inertial sensor. Each has its own drift. */
 export interface ImuState { rotation: number; pitch: number; roll: number; rate: V3; bias: number; acc: V3 }
@@ -43,13 +58,13 @@ export class RobotSim {
     this.spread = c.drive.groups.map(() => 1 + c.noise.motorSpread * gauss(s.rand));
     const n = Math.max(1, c.sensors.filter(x => x.kind === 'imu').length);
     this.imus = Array.from({ length: n }, () => ({ rotation: 0, pitch: 0, roll: 0, rate: [0, 0, 0] as V3, bias: (c.noise.imuDegPerMin / 60) * gauss(s.rand), acc: [0, 0, 1] as V3 }));
-    this.lastYaw = this.yaw; this.lifting = c.lift.assist * 9.81 * (c.lift.stageKg + (hasClaw(c) ? 0.35 : 0) + mechsOf(c).reduce((a, m) => a + (riding(c, m) ? mechKg(m) : 0), 0)); this.rig = new SensorRig(this);
+    this.lastYaw = this.yaw; this.lifting = c.lift.assist * 9.81 * (liftedKg(c) + (hasClaw(c) ? 0.35 : 0) + mechsOf(c).reduce((a, m) => a + (riding(c, m) ? mechKg(m) : 0), 0)); this.rig = new SensorRig(this);
   }
   get cfg() { return this.place.config; }
   get imu() { return this.imus[0]; }
   get wheelAng() { return this.wheelDefs.map(w => this.shaft[w.group].a); }
   get pos(): V3 { const d = this.sim.data.qpos, q = this.q; return [d[q], d[q + 1], d[q + 2]]; }
-  get mat(): number[] { const x = this.sim.data.xmat, b = this.body * 9; return Array.from(x.subarray(b, b + 9)); }
+  get mat(): Float64Array { const x = this.sim.data.xmat, b = this.body * 9; return x.subarray(b, b + 9); }
   get yaw() { const m = this.mat; return Math.atan2(m[3], m[0]); }
   /** Compass heading in degrees, 0 = +y, clockwise positive. */
   get heading() { return ((90 - (this.yaw * 180) / Math.PI) % 360 + 360) % 360; }
@@ -62,12 +77,23 @@ export class RobotSim {
   get wristVel() { return this.j.wrist ? (this.sim.data.qvel[this.j.wrist.v] * 180) / Math.PI : 0; }
   get clawGap() { return this.j.fL ? this.sim.data.qpos[this.j.fL.q] : 0; }
   /** False on a robot without the built-in claw. */
-  get clawClosed() { return !!this.j.fL && (this.cfg.claw.drive === 'piston' ? !!this.adi[this.cfg.claw.adi] : this.clawGap > this.part + 0.006); }
+  get clawClosed() { return !!this.j.fL && (clawAir(this.cfg) ? !!this.adi[this.cfg.claw.adi] : this.clawGap > this.part + 0.006); }
   /** How far in from the widest each finger was told to stay when it opened, metres. */ private part = 0;
   /** Opens or closes the claw the way the robot's own code would. `open`: inches between the pads, for a motor; a piston only opens all the way. */
   setClaw(closed: boolean, open = CLAW_WIDE) {
-    const c = this.cfg.claw; if (!this.j.fL) return; this.part = closed || c.drive === 'piston' ? 0 : clawPart(open);
-    if (c.drive === 'piston') this.adi[c.adi] = closed; else if (this.part) this.command(c.motor.port, 'position', clawTurn(open)); else this.command(c.motor.port, 'voltage', closed ? 8000 : -6000);
+    const c = this.cfg.claw; if (!this.j.fL) return; this.part = closed || c.drive !== 'motor' ? 0 : clawPart(open);
+    if (clawAir(this.cfg)) this.adi[c.adi] = closed; else if (c.drive === 'ratchet') this.turnRatchet(closed); else if (this.part) this.command(c.motor.port, 'position', clawTurn(open)); else this.command(c.motor.port, 'voltage', closed ? 8000 : -6000);
+  }
+  private pawl = new Ratchet(RATCHET_RACK); /** motor degrees at which the bands have closed the claw, once told to */ private released: number | null = null;
+  /** One turn lets the bands close the claw, then the motor rolls free: standing still, its teeth would carry some of the grip. The other way it stops wide open and holds. */
+  private turnRatchet(closed: boolean) {
+    const { motor, forceN } = this.cfg.claw, m = this.motors.get(Math.abs(motor.port))!, sg = Math.sign(motor.port), deg = 180 / Math.PI; if (closed && this.released !== null && m.target === this.released && (m.mode === 'position' || m.mode === 'coast')) return; // told again and again while it holds
+    this.command(motor.port, 'position', closed ? sg * m.pos * deg + RATCHET_TURN : -this.pawl.angle(bandForce(forceN, 0) / 0.4 / HARD) * deg); this.released = closed ? m.target : null;
+  }
+  /** Force on each finger of a ratchet claw. The motor turns on its own here, because it slips. */
+  private ratchet(q: number, v: number, volts: number, dt: number) {
+    const { motor, forceN } = this.cfg.claw, m = this.motors.get(Math.abs(motor.port))!, sg = Math.sign(motor.port), f = this.pawl.push(-sg * m.pos, -sg * m.vel, -q, -v);
+    m.vel += (dt * (m.drive(volts, dt) + sg * f * RATCHET_RACK)) / m.inertia; m.pos += m.vel * dt; if (m.mode === 'position' && m.target === this.released && Math.abs((m.pos * 180) / Math.PI - m.target) < 8) m.command('coast', m.target); return bandForce(forceN, q) - 0.4 * f;
   }
   /** What holds the preload on a robot without the built-in claw, or null. */
   get holder() { return this.j.fL ? null : this.mechs.find(k => MECHS[k.m.type].holds) ?? null; }
@@ -141,40 +167,44 @@ export class RobotSim {
     if (wr) qf[wr.v] = mech([c.wrist.motor], c.wrist.ratio, c.wrist.ratio, qp[wr.q], qv[wr.v]);
     if (ro) qf[ro.v] = mech([c.roller.motor], 1, 1, qp[ro.q], qv[ro.v]);
     for (const k of this.mechs) k.step(mech, qf); if (!fL || !fR) return;
-    const g = c.claw.drive === 'motor' ? mech([c.claw.motor], 1, CLAW_RACK, qp[fL.q], qv[fL.v]) * 0.4 : this.clawClosed ? c.claw.forceN : -c.claw.forceN * 0.6;
+    const g = c.claw.drive === 'motor' ? mech([c.claw.motor], 1, CLAW_RACK, qp[fL.q], qv[fL.v]) * 0.4 : c.claw.drive === 'ratchet' ? this.ratchet(qp[fL.q], qv[fL.v], volts, dt)
+      : c.claw.drive === 'spring' ? bandForce(c.claw.forceN, qp[fL.q]) - (this.clawClosed ? 0 : 2 * c.claw.forceN) : this.clawClosed ? c.claw.forceN : -c.claw.forceN * 0.6;
     const even = this.part ? 1500 * (qp[fL.q] - qp[fR.q]) + 15 * (qv[fL.v] - qv[fR.v]) : 0; // held part way, the gears between the fingers keep them level
     qf[fL.v] = g - even; qf[fR.v] = g + even;
   }
 }
 type QV = { q: number; v: number };
 
-export interface SimOptions { kind: MatchKind; robots: RobotPlacement[]; objects?: ObjectProps; seed?: number; jitter?: number; bare?: boolean }
+export interface SimOptions { kind: MatchKind; robots: RobotPlacement[]; objects?: ObjectProps; seed?: number; jitter?: number; bare?: boolean; /** another game than Override */ game?: Game }
 export class Sim {
   time = 0; steps = 0; robots: RobotSim[] = [];
   pins: (Free & { top: Color; bottom: Color })[] = []; cups: Free[] = [];
   toggles = {} as Record<Quadrant, { q: number; v: number; body: number }>;
   sleeves: { q: number; v: number }[] = []; sleeveUp = [false, false, false, false];
   model: MjModel; data: MjData; rand: Rng; props: ObjectProps; kind: MatchKind;
-  /** Nothing on the floor. */ readonly bare: boolean;
+  /** Nothing on the floor. */ readonly bare: boolean; /** Set when this is not Override. Then pins, cups, toggles and sleeves are empty and `world` has the things of that game. */ readonly game: Game | null; world!: World; readonly robotCount: number;
+  /** Pieces on their way through a robot, and which one: nothing can touch or pick them up there. */ readonly carried = new Map<number, number>();
   private wake = new Set<number>();
   bodyKind: string[] = []; private geomBody: number[] = [];
   constructor(readonly mj: MainModule, o: SimOptions) {
-    this.bare = !!o.bare; this.kind = o.kind; this.props = o.objects ?? DEFAULT_OBJECTS; this.rand = rng(o.seed ?? 1);
-    this.model = mj.MjModel.from_xml_string(buildModel(o.kind, o.robots, this.props, o.bare))!;
-    this.data = new mj.MjData(this.model);
+    this.game = o.game ?? null; this.bare = !!o.bare; this.kind = o.kind; this.props = o.objects ?? DEFAULT_OBJECTS; this.rand = rng(o.seed ?? 1);
+    this.model = mj.MjModel.from_xml_string(o.game ? o.game.xml(o.kind, o.robots, this.props, this.bare) : buildModel(o.kind, o.robots, this.props, o.bare))!;
+    this.data = new mj.MjData(this.model); cacheViews(this.data);
     const lay = startLayout(o.kind), fr = (n: string): Free => { const body = this.id('body', n), ja = this.model.body_jntadr[body]; return { body, q: this.model.jnt_qposadr[ja], v: this.model.jnt_dofadr[ja] }; };
-    this.pins = lay.pins.map((p, i) => ({ ...fr('pin' + i), top: p.top, bottom: p.bottom }));
+    if (!o.game) { this.pins = lay.pins.map((p, i) => ({ ...fr('pin' + i), top: p.top, bottom: p.bottom }));
     this.cups = lay.cups.map((_, i) => fr('cup' + i));
     for (const q of QUADS) this.toggles[q] = { ...this.joint('toggle' + q), body: this.id('body', 'toggle' + q) };
-    this.sleeves = LOADERS.map((_, i) => this.joint('sleeve' + i));
+    this.sleeves = LOADERS.map((_, i) => this.joint('sleeve' + i)); }
     this.geomBody = Array.from(this.model.geom_bodyid); // a plain copy: views break when WebAssembly memory grows
     for (let b = 0; b < this.model.nbody; b++) this.bodyKind.push(mj.mj_id2name(this.model, 1, b) ?? '');
+    this.robotCount = o.robots.length; if (o.game) this.world = o.game.world(this, o.kind);
     if (o.jitter) this.scatter(o.jitter);
     mj.mj_forward(this.model, this.data);
     this.robots = o.robots.map((r, i) => new RobotSim(this, i, r));
   }
   /** Small placement errors, `k` metres (1 sigma). A pin in a cup moves with it, and pieces that stand close or touch the wall never end up closer: pushed into each other they would spring apart and topple the rest. */
   private scatter(k: number) {
+    if (this.game) return this.world.scatter?.(k);
     const q = this.data.qpos, on = [...this.pins, ...this.cups].filter(f => Math.abs(q[f.q]) < 1.8 && q[f.q + 2] < 0.09).map(f => ({ f, x: q[f.q], y: q[f.q + 1], X: q[f.q] + k * gauss(this.rand), Y: q[f.q + 1] + k * gauss(this.rand) })), edge = HALF - 0.05;
     const near = on.flatMap((a, i) => on.slice(i + 1).map(b => ({ a, b, d: Math.hypot(a.x - b.x, a.y - b.y) })).filter(p => p.d < 0.14)), wall = (v: number, was: number) => (Math.abs(was) > edge ? Math.sign(was) * Math.min(Math.abs(was), Math.abs(v)) : v);
     for (let i = 0; i < 40; i++) { for (const { a, b, d } of near) { const dx = b.X - a.X, dy = b.Y - a.Y, n = Math.hypot(dx, dy) || 1e-6, e = (d - n) / 2 / n; if (e > 0) { a.X -= dx * e; a.Y -= dy * e; b.X += dx * e; b.Y += dy * e; } } for (const a of on) { a.X = wall(a.X, a.x); a.Y = wall(a.Y, a.y); } }
@@ -190,7 +220,7 @@ export class Sim {
     const d = this.data, qf = d.qfrc_applied;
     if (this.steps % TICK === 0) for (const r of this.robots) r.tick();
     for (const r of this.robots) r.step(DT);
-    for (const q of QUADS) { // detent: rests on one of three flats
+    if (this.game) this.world.step?.(DT); else for (const q of QUADS) { // detent: rests on one of three flats
       const t = this.toggles[q], a = d.qpos[t.q], s = Math.sin(3 * a);
       qf[t.v] = Math.abs(s) < 0.005 && Math.abs(d.qvel[t.v]) < 0.02 ? 0 : -this.props.toggleDetent * s;
     }
@@ -200,7 +230,12 @@ export class Sim {
     for (const b of this.wake) d.xfrc_applied[b * 6 + 2] = 0; this.wake.clear();
     this.steps++; this.time = this.steps * DT;
   }
+  /** For the parts of other games: wakes bodies up, brings all positions up to date after something was put somewhere, and random placement errors (1 sigma = 1). */
+  rouse(...bodies: number[]) { for (const b of bodies) if (b) this.wake.add(b); }
+  refresh() { this.mj.mj_forward(this.model, this.data); }
+  noise() { return gauss(this.rand); }
   tick() { for (let i = 0; i < TICK; i++) this.step(); }
+  /** Every piece that can be moved, in any game. */ get loose(): Free[] { return this.game ? this.world.pieces : [...this.pins, ...this.cups]; }
   state(o: Free): ObjState { const p = this.data.xpos, m = this.data.xmat, b = o.body; return { p: [p[b * 3], p[b * 3 + 1], p[b * 3 + 2]], axis: [m[b * 9 + 2], m[b * 9 + 5], m[b * 9 + 8]] }; }
   place(o: Free, p: V3, axis: V3 = [0, 0, 1]) {
     const q = this.data.qpos, v = this.data.qvel; q.set(p, o.q); q.set(quatFromZ(axis), o.q + 3); for (let k = 0; k < 6; k++) v[o.v + k] = 0;

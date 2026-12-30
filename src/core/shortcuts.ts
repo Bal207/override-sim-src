@@ -1,6 +1,8 @@
 // Turns "pick this up" and "put it on that goal" into ordinary routine steps, and tells beforehand which drives cannot work.
 import { AUTON_HALF, CUP_H, GOALS, HALF, IN, MIDFIELD_R, NEST } from './field.ts';
 import { holdPoint, mechsOf } from './mechs.ts';
+import { gameOf } from '../games/index.ts';
+import { blocked } from './start.ts';
 import { hasClaw, holonomic, liftKin, outline, wheels, type RobotConfig } from './robot.ts';
 import { GOAL_NAMES, lineUp, mechActs, TIMEOUT, topSpeed, type Routine, type Step } from './routine.ts';
 
@@ -20,11 +22,12 @@ const apart = (c: RobotConfig, p: Pose, q: XY) => { const o = outline(c), a = ra
 export const goalName = (id: number) => (id ? GOAL_NAMES[id] : 'the Midfield Goal');
 /** What the chassis would be inside of at a pose, or null. */
 export function clash(c: RobotConfig, p: Pose): string | null {
+  if (c.game && c.game !== 'override') return blocked(p, c, 'practice', true, 0.01, c.game);
   const out = Math.max(...corners(c, p).map(q => Math.max(Math.abs(q.x), Math.abs(q.y)))) - HALF / IN; if (out > 0.3) return 'the field wall';
   const g = GOALS.find(q => apart(c, p, { x: q.x / IN, y: q.y / IN }) < BASE - 0.4); return g ? goalName(g.id) : null;
 }
 /** Whether a wheel is across the Autonomous Line. Routines are written for red. */
-export const across = (c: RobotConfig, p: Pose) => { const a = rad(p.heading), s = Math.sin(a), k = Math.cos(a); return wheels(c).some(w => { const x = p.x * IN + w.x * s - w.y * k, y = p.y * IN + w.x * k + w.y * s; return (x + y) * Math.SQRT1_2 > AUTON_HALF && Math.abs(x) + Math.abs(y) > MIDFIELD_R; }); };
+export const across = (c: RobotConfig, p: Pose) => { if (c.game && c.game !== 'override') return !!gameOf(c.game).across?.(p, c); const a = rad(p.heading), s = Math.sin(a), k = Math.cos(a); return wheels(c).some(w => { const x = p.x * IN + w.x * s - w.y * k, y = p.y * IN + w.x * k + w.y * s; return (x + y) * Math.SQRT1_2 > AUTON_HALF && Math.abs(x) + Math.abs(y) > MIDFIELD_R; }); };
 /** Drives that cannot work as they are written, found without running anything. `poses[i]` is where step i begins, `curves` the planned course of the paths. */
 export function forewarn(r: Routine, c: RobotConfig, poses: Pose[], curves: Map<number, { x: number; y: number; head: number }[]>, /** where each step ends, when that is not where the next one begins */ ends = poses.slice(1)): { i: number; text: string }[] {
   const out: { i: number; text: string }[] = [], top = topSpeed(c) * 0.85, holo = holonomic(c);

@@ -1,0 +1,12 @@
+/* Robot data: live numbers of one robot, opened over the field. Colours are the variables of style.css, in light and dark. */
+.tel { display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r2); padding: 0 14px 10px; font-size: 13px; box-sizing: border-box }
+.tel-bar { position: sticky; top: 0; z-index: 1; background: var(--paper); display: flex; align-items: center; gap: 6px; padding: 10px 0 8px; border-bottom: 1px solid var(--line) } .tel-bar h2 { margin: 0 auto 0 0; font-size: 15px; font-weight: 750 }
+.tel button.act { padding: 3px 10px; min-height: 30px; font-size: 12px }
+.tel-sec { border-bottom: 1px solid var(--line); padding: 9px 0 } .tel-sec:last-child { border: 0 } .tel-sec h2 { margin: 0 0 4px; font-size: 13px; font-weight: 750; color: var(--soft) }
+.tel .row { display: flex; justify-content: space-between; gap: 10px; margin: 0; padding: 1px 0; min-height: 0; line-height: 1.45 } .tel .row .ctl { display: block } .tel .row .lab { color: var(--ink) }
+.tel-num { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; white-space: nowrap } .tel-dim { color: var(--soft) } .tel-bad { color: var(--red-text) }
+.tel-table { width: 100%; border-collapse: collapse; font-size: 12.5px } .tel-table th { font-weight: 500; color: var(--soft); text-align: left; padding: 0 6px 2px 0 } .tel-table td { padding: 1px 6px 1px 0; border: 0; line-height: 1.35 } .tel-table :is(th, td):nth-child(3), .tel-table :is(th, td):nth-child(4) { text-align: right } .tel-table :is(th, td):last-child { padding-right: 0; width: 92px; text-align: right }
+.tel-temp { display: grid; gap: 2px } .tel-temp-track { height: 4px; border-radius: 2px; background: var(--press); overflow: hidden } .tel-temp-fill { height: 100%; background: var(--good) } .tel-temp-fill.warm { background: var(--fair) } .tel-temp-fill.hot { background: var(--poor) }
+.tel-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 5px 0 } .tel-line > :nth-child(2) { grid-area: 2/1; font-size: 12px } .tel-line > :nth-child(3) { grid-area: 1/2 } .tel-line > :nth-child(4) { display: none }
+.tel-spark { grid-area: 2/2; width: 130px; height: 26px; display: block; overflow: visible }
+.tel-temp { grid-template-columns: 1fr auto; align-items: center; column-gap: 6px } .tel-temp .tel-num { grid-area: 1/2 } .tel-temp-track { grid-area: 1/1; min-width: 26px }

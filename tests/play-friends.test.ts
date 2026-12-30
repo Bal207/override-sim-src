@@ -8,7 +8,7 @@ import { bundle } from '../server/play/bundle.ts';
 import { Lobby, WAIT, type Host, type Player } from '../server/play/lobby.ts';
 import { addressIn, openTunnel } from '../server/play/tunnel.ts';
 import { IN } from '../src/core/field.ts';
-import { PRESETS } from '../src/core/presets.ts';
+import { PRESETS } from './mech-robots.ts';
 import { DEFAULT_ROBOT, holonomic } from '../src/core/robot.ts';
 import type { Routine } from '../src/core/routine.ts';
 import { Session, type Pad } from '../src/core/session.ts';

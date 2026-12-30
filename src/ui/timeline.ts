@@ -29,9 +29,10 @@ export class Timeline {
   constructor(private host: TimelineHost) {}
   private get end() { const r = this.host.rehearser.result; return r ? (r.look.at(-1)?.at ?? r.time) : 0; }
   toggle() { if (!this.host.rehearser.result) return; if (!this.playing && this.time >= this.end - 0.01) this.time = 0; this.playing = !this.playing; this.button(); if (this.playing) this.go(this.time); }
-  stop() { this.playing = false; this.button(); }
+  stop() { this.playing = false; this.until = null; this.button(); }
   private button() { this.play.replaceChildren(icon(this.playing ? 'pause' : 'play')); const t = this.playing ? 'Pause the rehearsal' : 'Play the rehearsal'; this.play.setAttribute('aria-label', t); this.play.title = t; }
-  tick(dt: number) { if (!this.playing) return; const t = this.time + dt; if (t >= this.end) { this.go(this.end); this.stop(); } else this.go(t); }
+  /** Plays only the part between two times. */ part(from: number, to: number) { if (!this.host.rehearser.result) return; this.go(from); this.until = to; this.playing = true; this.button(); } private until: number | null = null;
+  tick(dt: number) { if (!this.playing) return; const t = this.time + dt; if (this.until !== null && t >= this.until) { this.go(this.until); this.stop(); return; } if (t >= this.end) { this.go(this.end); this.stop(); } else this.go(t); }
   go(t: number) { this.time = Math.max(0, Math.min(this.end, t)); this.mark(this.time); this.host.seek(this.time); }
   /** Moves only the playhead, for a live run. */
   mark(t: number) { this.head.style.left = `${Math.min(100, (t / this.span) * 100)}%`; this.clock.textContent = `${t.toFixed(1)} s`; if (this.slider) this.slider.value = String(t); this.now(t); }
