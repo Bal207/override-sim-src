@@ -21,6 +21,7 @@ import { broken, Editor } from './editor.ts';
 import { showExport, showImport } from './exchange.ts';
 import { Tuner } from './tune.ts';
 import { ControlsPanel } from './controls-panel.ts';
+import { Tutorial } from './tutorial.ts';
 import { VIEWS, faceOf, wayOf, type MatchAct } from './controls.ts';
 import { actKey, holding, keyAct, keyFree, keyHelp, padActs, readPad, typing, useControls } from './input.ts';
 import { RobotPanel } from './robot-panel.ts';
@@ -252,15 +253,15 @@ function drawOver() {
   const w = live && view !== 'build' ? s.warnings?.filter(x => x.robot === you()).sort((a, b) => b.count / b.of - a.count / a.of)[0] : undefined; over.warn.hidden = !w;
   const win = view !== 'build' && preview === null && scrub === null && (s.phase === 'auton' || s.phase === 'pause') && setup ? s.awpNow?.[setup.robots[you()].alliance] : undefined, todo = shows && live || s.phase === 'pause' ? (s.phase === 'driver' ? null : s.play?.tasks?.[u.robots[you()].alliance]) : null; over.win.hidden = !win && !todo; if (win) over.win.replaceChildren(awpList(win, s.phase === 'pause')); else if (todo) over.win.replaceChildren(taskList(todo, s.phase === 'pause')); if (w) over.warn.replaceChildren(h('b', {}, w.text), h('span', {}, `${Math.min(w.count, w.of).toFixed(1)} of ${w.of} s, ${w.rule}`));
   const me = u.robots[you()].alliance, seats = online.on ? net.lobby?.room?.seats : null, foes = u.robots.filter(r => r.ai && r.alliance !== me).length; let f = 0;
-  const who = u.robots.flatMap((r, i) => { const q = seats?.[i]; if (q && i !== you()) return [{ a: r.alliance, name: q.ai ? 'Computer' : q.name ?? '', level: r.alliance === me ? 'Partner' : 'Opponent', doing: q.ai ? (q.name ? driverOf(q) : live ? s.robots[i]?.doing || 'Thinking' : s.phase === 'ready' ? 'Ready' : 'Stopped') : '' }]; if (!r.ai) return []; const foe = r.alliance !== me, name = foe ? `Opponent${foes > 1 ? ` ${++f}` : ''}` : 'Partner'; return [{ a: r.alliance, name, level: LEVELS.find(l => l.id === r.ai)!.name, doing: s.phase === 'ready' ? 'Ready' : live ? s.robots[i]?.doing || 'Thinking' : 'Stopped' }]; }), human = u.kind !== 'skills-auton', list = keyHelp(u.robots[you()].config, !!u.robots[you()].code), keys = shows && tab === 'match' && human && S.keys && performance.now() < keysUntil && s.phase !== 'done' && preview === null, brief = (t: string, by: RegExp) => t.split(by)[0];
+  const who = u.robots.flatMap((r, i) => { const q = seats?.[i]; if (q && i !== you()) return [{ a: r.alliance, name: q.ai ? 'Computer' : q.name ?? '', level: r.alliance === me ? 'Partner' : 'Opponent', doing: q.ai ? (q.name ? driverOf(q) : live ? s.robots[i]?.doing || 'Thinking' : s.phase === 'ready' ? 'Ready' : 'Stopped') : '' }]; if (!r.ai) return []; const foe = r.alliance !== me, name = foe ? `Opponent${foes > 1 ? ` ${++f}` : ''}` : 'Partner'; return [{ a: r.alliance, name, level: LEVELS.find(l => l.id === r.ai)!.name, doing: s.phase === 'ready' ? 'Ready' : live ? s.robots[i]?.doing || 'Thinking' : 'Stopped' }]; }), human = u.kind !== 'skills-auton', list = keyHelp(u.robots[you()].config, !!u.robots[you()].code), keys = shows && tab === 'match' && human && S.keys && s.phase !== 'done' && preview === null, brief = (t: string, by: RegExp) => t.split(by)[0];
   const cam = camera(), steer = !u.robots[you()].code && holonomic(u.robots[you()].config) ? S.controls.steer[cam] : null;
   const sig = JSON.stringify([who, s.phase === 'done', live, padUsed, keys, shows, !!u.robots[0].code, tab, keys && list, keys && actKey('help'), keys && steer && [steer, cam]]); if (sig === overSig) return; overSig = sig;
   over.who.hidden = !who.length || !shows || s.phase === 'done'; over.who.replaceChildren(...who.map(w => h('div', {}, h('i', { class: w.a }), h('b', {}, w.name), h('small', {}, w.level), w.doing && h('span', {}, w.doing[0].toUpperCase() + w.doing.slice(1)))));
-  over.keys.classList.toggle('live', live); over.keys.hidden = !keys; if (keys) over.keys.replaceChildren(h('div', { class: 'keys-head' }, h('b', {}, padUsed ? padWord() : 'Keys'), h('button', { class: 'text', title: actKey('help') ? `${actKey('help')} shows it again` : 'Controls shows it again', onclick: toggleKeys }, actKey('help') ? `Hide (${actKey('help')})` : 'Hide')), h('dl', {}, list.filter(r => !padUsed || r[1]).slice(0, S.game === 'override' ? 6 : 8).map(r => h('div', {}, h('dt', {}, brief(r[padUsed ? 1 : 0], /, or /)), h('dd', {}, brief(r[2], /[:.]/))))), ...(steer ? [h('p', {}, h('b', {}, steer === 'field' ? 'Field-centric' : 'Robot-relative'), `Forward is ${wayOf(cam, steer)}`)] : []), h('small', {}, 'The rest are under Controls'));
+  over.keys.classList.toggle('live', live); over.keys.hidden = !keys; if (keys) over.keys.replaceChildren(h('div', { class: 'keys-head' }, h('b', {}, padUsed ? padWord() : 'Keys'), h('button', { class: 'text', title: actKey('help') ? `Hide the key list (${actKey('help')})` : 'Hide the key list', onclick: toggleKeys }, actKey('help') ? `Hide (${actKey('help')})` : 'Hide')), h('dl', {}, list.filter(r => !padUsed || r[1]).slice(0, 8).map(r => h('div', {}, h('dt', {}, brief(r[padUsed ? 1 : 0], /, or /)), h('dd', {}, brief(r[2], /[:.]/))))), ...(steer ? [h('p', {}, h('b', {}, steer === 'field' ? 'Field-centric' : 'Robot-relative'), `Forward is ${wayOf(cam, steer)}`)] : []), h('small', {}, 'More actions under Controls in Settings'));
 
 }
-/** The key list goes away by itself; the help key brings it back. */ let keysUntil = 0, keysShown = false;
-const toggleKeys = () => { const seen = S.keys && performance.now() < keysUntil; S.keys = shell.at === 'play' ? !seen : !S.keys; keysUntil = Infinity; saveStore(S); drawOver(); if (tab === 'match') drawPanel(); };
+/** The key list stays on the field for the whole match. The help key or its Hide button turns it off and on. */
+const toggleKeys = () => { S.keys = !S.keys; saveStore(S); overSig = ''; drawOver(); if (tab === 'match') drawPanel(); };
 // ---------- controls under the field ----------
 function drawRun() {
   if (online.on) return void el.run.replaceChildren(h('div', { class: 'line' }, h('button', { class: 'act', onclick: () => leaveOnline(true) }, status?.phase === 'done' ? 'Leave' : 'Leave the match')));
@@ -531,7 +532,6 @@ const shell: Shell = new Shell({ change: (to, from) => {
   if (from === 'play' && to !== 'play') { if (online.on) { leaveOnline(true); return false; /* endOnline goes on from here */ } else if (running() || count) { if (setup?.kind !== 'practice' && !confirm('Leave this match? It ends here.')) return false; void reset(); } leaveFull(); }
   if (to === 'code' && SITE) return false; if (to === 'online') online.open = true; else if (from === 'online' && to !== 'play' && !online.on && !net.lobby?.room && !net.lobby?.queue) { online.open = false; if (net.state !== 'off') net.quit(); } // a room or a place in the queue stays while you look at something else
   document.body.dataset.screen = to; shell.at = to; drawer(false); title.textContent = to === 'setup' ? (S.kind === 'h2h' ? 'Match' : S.kind === 'practice' ? 'Practice' : 'Skills') : TITLES[to]; scene.attract = to === 'home'; staging();
-  if (to === 'play' && from !== 'play' && !keysShown) { keysShown = true; keysUntil = performance.now() + 9000; }
   if (to === 'home') { playing = false; home.draw(); } showTab(TAB[to]); if (to === 'play' && (view === 'plan' || view === 'build')) setView('driver'); if (to === 'online' && !online.on && net.state === 'off') openOnline(); requestAnimationFrame(() => scene.resize());
 } });
 const go = (s: Screen) => shell.go(s);
@@ -541,7 +541,8 @@ function entries(): Entry[] {
   const G = gameOf(S.game), ready = G.levels.length > 0; const l: (Entry | false)[] = [
     { id: 'play', name: 'Play', run: () => { choose(ready ? (S.quick || 'duel') : 'own')(); go('setup'); } },
     G.kinds.includes('skills-driver') && { id: 'skills', name: 'Skills', run: () => { choose('skills')(); go('setup'); } },
-    G.kinds.includes('practice') && { id: 'practice', name: 'Practice', run: () => { choose('free')(); go('setup'); } },
+    G.kinds.includes('practice') &&     { id: 'practice', name: 'Practice', run: () => { choose('free')(); go('setup'); } },
+    { id: 'tutorial', name: 'Tutorial', about: 'Drive, score and find your way around', run: () => tutorial.open() },
     { id: 'routines', name: 'Routines', run: () => go('routines') },
     { id: 'robots', name: 'Robots', run: () => go('robots') },
     { id: 'online', name: 'Multiplayer', run: () => { openOnline(); go('online'); } },
@@ -552,7 +553,7 @@ let menu: HTMLDialogElement | null = null;
 function openMenu() {
   if (menu) return; const live = running() || !!count, held = live && !online.on && !paused; if (held) setPaused(true); if (scrub !== null) playing = false;
   menu = matchMenu(online.on ? 'Match' : live ? 'Paused' : 'Menu', [{ name: live ? 'Resume' : 'Back to the field', main: true, run: () => {} }, ...(!online.on ? [{ name: live ? 'Restart' : 'Start again', run: () => { if (paused) setPaused(false); void reset().then(ok => { if (ok) void start(); }); } }, ...(live && setup?.kind !== 'practice' ? [{ name: 'End now and score', run: () => { if (paused) setPaused(false); if (count) cancelCount(); else send({ t: 'stop' }); } }] : []), ...([0.25, 0.5, 1, 2].filter(v => v !== speed).map(v => ({ name: `Speed ${v}×`, main: false, run: () => { speed = v; send({ t: 'speed', v }); drawRun(); if (paused) setPaused(false); } })))] : []),
-    { name: 'Controls', stay: true, run: () => controls.open() }, { name: isFull() ? 'Leave full screen' : 'Full screen', stay: true, run: () => (isFull() ? leaveFull() : enterFull()) }, { name: online.on ? 'Leave the match' : 'Leave', run: () => { if (paused) setPaused(false); go(online.on ? 'online' : 'home'); } }],
+    { name: 'Controls', stay: true, run: () => controls.open() }, { name: 'Tutorial', run: () => tutorial.open() }, { name: isFull() ? 'Leave full screen' : 'Full screen', stay: true, run: () => (isFull() ? leaveFull() : enterFull()) }, { name: online.on ? 'Leave the match' : 'Leave', run: () => { if (paused) setPaused(false); go(online.on ? 'online' : 'home'); } }],
     goOn => { menu = null; if (goOn && held && paused) setPaused(false); });
 }
 document.addEventListener('fullscreenchange', () => { if (!isFull() && shell.at === 'play' && running() && !menu) openMenu(); scene.resize(); });
@@ -581,6 +582,10 @@ function act(a: MatchAct, mine: number[]) {
 }
 /** The window for changing keys and buttons. A match on this computer waits meanwhile. */
 const controls = new ControlsPanel({ controls: () => S.controls, robot: () => (online.on && setup ? setup.robots[you()].config : myRobot(S)), view: camera, code: () => (setup && running() ? !!setup.robots[you()].code : S.control === 'code'), changed: () => { saveStore(S); overSig = ''; }, opened: () => { if (online.on || paused || !(running() || count)) return () => {}; setPaused(true); return () => { if (paused && !online.on) setPaused(false); }; }, closed: () => { if (tab !== 'code') drawPanel(); drawOver(); } });
+const tutorial = new Tutorial({
+  practice: () => { set(() => { S.kind = 'practice'; S.useRoutine = false; S.autonAi = false; S.control = 'builtin'; })(); go('play'); void reset().then(ok => { if (ok) void start(); }); },
+  setup: () => { choose('duel')(); go('setup'); }, controls: () => controls.open(), routines: () => go('routines'), robots: () => go('robots'),
+});
 let askedAt = -9e9;
 /** One slip of the finger must not throw a match away. */
 function askReset() { if (running() && setup?.kind !== 'practice' && performance.now() - askedAt > 2000) { askedAt = performance.now(); flag(`Press ${padUsed || !actKey('reset') ? 'the reset button' : actKey('reset')} again to reset the match`, 'warn'); } else { askedAt = -9e9; void reset(); } }

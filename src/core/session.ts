@@ -5,7 +5,7 @@ import { Match } from './match.ts';
 import { RoutineRunner, driveRobot, setLift, setWrist, targets, topSpeed, unroll, type Routine } from './routine.ts';
 import type { ObjectProps } from './model.ts';
 import { GOALS, IN, LOADERS, LOADER_BORE, QUADS, TOGGLES, type MatchKind, type Quadrant } from './field.ts';
-import { clawMotor, hasClaw, type RobotPlacement } from './robot.ts';
+import { clawMotor, hasClaw, turnRate, type RobotPlacement } from './robot.ts';
 import { MECHS } from './mechs.ts';
 import { MechDriver } from './mechsim.ts';
 import { Board } from './pilot.ts';
@@ -31,11 +31,11 @@ export class DriverControl {
   /** `ease` off drives without looking after a raised lift. */
   tick(p: Pad, ease = true) {
     this.pad = p;
-    const c = this.r.cfg, dz = (v: number) => (Math.abs(v) < 6 ? 0 : (v / 127) * (0.35 + 0.65 * Math.abs(v / 127))), max = topSpeed(c);
-    const [lx, ly, rx] = [dz(p.axes[0]), dz(p.axes[1]), dz(p.axes[2])], press = p.buttons & ~this.prev; this.prev = p.buttons;
+    const c = this.r.cfg, axis = (v: number) => (Math.abs(v) < 6 ? 0 : Math.max(-1, Math.min(1, v / 127))), max = topSpeed(c), spin = turnRate(c) * 0.955;
+    const [lx, ly, rx] = [axis(p.axes[0]), axis(p.axes[1]), axis(p.axes[2])], press = p.buttons & ~this.prev; this.prev = p.buttons;
     const face = this.r.place.alliance === 'red' ? 90 : -90; // drivers stand at the left (red) or right (blue) wall
-    if (typeof p.face === 'number' && this.r.holonomic) this.go(this.r.heading - p.face, lx * max, ly * max, rx * 320, ease);
-    else if (p.face !== 'robot' && this.fieldCentric && this.r.holonomic) this.go(this.r.heading - face, lx * max, ly * max, rx * 320, ease); else this.go(0, lx * max, ly * max, rx * 320, ease);
+    if (typeof p.face === 'number' && this.r.holonomic) this.go(this.r.heading - p.face, lx * max, ly * max, rx * spin, ease);
+    else if (p.face !== 'robot' && this.fieldCentric && this.r.holonomic) this.go(this.r.heading - face, lx * max, ly * max, rx * spin, ease); else this.go(0, lx * max, ly * max, rx * spin, ease);
     const up = p.buttons & BTN.R1 ? 1 : p.buttons & BTN.R2 ? -1 : 0;
     if (up) this.lift = Math.max(0, Math.min(this.r.kin.topIn, this.lift + up * 0.26)); // 26 in/s
     setLift(this.r, this.lift);
@@ -47,10 +47,15 @@ export class DriverControl {
     const roll = p.buttons & BTN.RIGHT ? 1 : p.buttons & BTN.LEFT ? -1 : 0; if (c.roller.on) this.roll(roll, !!(press & (BTN.LEFT | BTN.RIGHT)));
   }
   /** Speed asked of the drive while the lift is up, robot frame, in/s. */ private eased: { f: number; r: number } | null = null;
+  /** Smoothly changing speed and turn asked for, in/s and deg/s. */ private smooth: { f: number; r: number; w: number } | null = null;
   /** Drives as the sticks say, `heading` away from where stick-up points. With the lift up, and in games whose robots are tall all the time, it speeds up, brakes and swings round only as hard as the robot can take without falling over; with anti-tip on, that is so at any lift height. Drives saved by earlier versions go without that, as they were driven. */
   private pad: Pad = idlePad();
   private go(heading: number, vx: number, vy: number, w: number, ease: boolean) {
-    const R = this.r, h = (heading * Math.PI) / 180, s = Math.sin(h), c = Math.cos(h); let f = vx * s + vy * c, r = vx * c - vy * s; if (ease && this.aid) ({ fwd: f, right: r, turn: w } = this.aid(this.pad, { fwd: f, right: r, turn: w })); if (!ease || (R.liftIn < 6 && !R.sim.game && !this.antiTip)) { this.eased = null; return driveRobot(R, f, r, w); }
+    const R = this.r, h = (heading * Math.PI) / 180, s = Math.sin(h), c = Math.cos(h); let f = vx * s + vy * c, r = vx * c - vy * s; if (ease && this.aid) ({ fwd: f, right: r, turn: w } = this.aid(this.pad, { fwd: f, right: r, turn: w })); if (!ease || (R.liftIn < 6 && !R.sim.game && !this.antiTip)) { this.eased = null; this.smooth = null; return driveRobot(R, f, r, w); }
+    // Ease the request itself, so keys and quick stick moves do not jerk the robot. Speeding up is gentler than slowing down.
+    const q = (this.smooth ??= { f: 0, r: 0, w: 0 }), dt = 0.01, d = Math.hypot(f - q.f, r - q.r);
+    if (d > 1e-6) { const rising = Math.hypot(f, r) > Math.hypot(q.f, q.r) && f * q.f + r * q.r >= 0, k = Math.min(1, (rising ? 800 : 2800) * dt / d); q.f += (f - q.f) * k; q.r += (r - q.r) * k; }
+    const rise = Math.abs(w) > Math.abs(q.w) && w * q.w >= 0, step = (rise ? 3000 : 6000) * dt; q.w += Math.max(-step, Math.min(step, w - q.w)); f = q.f; r = q.r; w = q.w;
     const a = Math.cos(R.yaw), b = Math.sin(R.yaw), [x, y] = R.velocity, e = (this.eased ??= { f: (x * a + y * b) / IN, r: (x * b - y * a) / IN }), k = steady(R, (f - e.f) * IN * 100, (e.r - r) * IN * 100); e.f += (f - e.f) * k; e.r += (r - e.r) * k;
     const om = (-w * Math.PI) / 180, v = e.f * IN, swing = Math.abs(om * v) > 1 ? Math.max(0.3, steady(R, 0, om * v)) : 1; driveRobot(R, e.f, e.r, w * swing);
   }

@@ -1,24 +1,11 @@
 // What a robot card shows: free speed, turn rate and lift time, plus the few words that describe the build.
-import { DRIVE_NAMES, LIFT_NAMES, groupFree, hasClaw, holonomic, liftKin, ratioOf, ratedRpm, speedAlong, wheels, type DrivePreset, type LiftType, type RobotConfig } from '../core/robot.ts';
+import { DRIVE_NAMES, LIFT_NAMES, hasClaw, holonomic, liftKin, ratioOf, ratedRpm, speedAlong, turnRate, wheels, type DrivePreset, type LiftType, type RobotConfig } from '../core/robot.ts';
 import { MECHS, aligner, mechsOf, type Mechanism } from '../core/mechs.ts';
 import '../games/index.ts'; // registers the mechanisms the games bring along, so their tags have names
 
 export interface RobotStats { /** ft/s forward */ speed: number; /** degrees per second turning on the spot */ turn: number; /** seconds from the lowest to the highest position, null without a lift that moves */ lift: number | null }
 
 const safe = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
-
-function turnRate(c: RobotConfig): number {
-  let best = Infinity;
-  for (const k of wheels(c)) {
-    const g = c.drive.groups[k.group];
-    if (!g.motors.length) continue; // unpowered wheels turn freely and limit nothing
-    const lever = Math.abs(k.x * k.uy - k.y * k.ux); // how far the wheel rolls from the turning centre
-    if (lever <= 1e-6) continue;
-    const v = Math.abs(groupFree(g)) * k.r * k.gain / lever;
-    if (v < best) best = v;
-  }
-  return Number.isFinite(best) ? (best * 180) / Math.PI : 0;
-}
 
 export function robotStats(c: RobotConfig): RobotStats {
   const k = liftKin(c), l = c.lift;

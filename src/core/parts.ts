@@ -42,7 +42,8 @@ export function robotTree(c: RobotConfig): RobotTree {
   if (l.type === 'none') g.push(b(0.045 + dx, 0, deck - 0.0064, 0.0254, W * 1.2, 0.0127, 'beam', { open: -1 }));
   const bx = -0.075 + rx * 0.5; g.push(P('brain', bx, 0, deck, [0, 0, 90]), P('radio', bx + 0.066, 0, deck, [0, 0, 90]), b(bx, 0.045, deck - 0.0008, 0.12, 0.0127, 0.0016), b(bx, -0.045, deck - 0.0008, 0.12, 0.0127, 0.0016));
   const mid = ws.some(k => Math.abs(k.x) < 0.09 && Math.abs(k.y) < 0.09); g.push(P('battery', mid ? bx + 0.09 : 0, 0, mid ? deck + 0.022 : 0.017, [0, 0, 90]));
-  if (pistonsOf(c).length) g.push(arm ? P('reservoir', bx + 0.115, 0, deck + 0.022) : P('reservoir', bx - 0.05, 0, deck + 0.054), P('solenoid', arm ? bx + 0.115 : bx + 0.066, 0.07, arm ? deck + 0.04 : deck + 0.021, [0, 0, 90]));
+  const way = Math.max(0, ...mechs.map(m => PLUGINS[m.type]?.through ?? 0));
+  if (pistonsOf(c).length) g.push(way ? P('reservoir', Math.max(o.tail + 0.105, Math.min(o.front - 0.105, -0.01)), -(way + 0.06), deck + 0.022, [0, 0, 90]) : arm ? P('reservoir', bx + 0.115, 0, deck + 0.022) : P('reservoir', bx - 0.05, 0, deck + 0.054), P('solenoid', arm ? bx + 0.115 : bx + 0.066, 0.07, arm ? deck + 0.04 : deck + 0.021, [0, 0, 90]));
   // Lift motors sit inside the towers; each turns a 12-tooth pinion against the lift's own gear.
   const pair: [number, number] = [12, l.ratio >= 0.25 ? 36 : l.ratio >= 0.17 ? 60 : 84], C = mesh(...pair), pin = pair[1] === 84 || pair[1] === 60 || pair[1] === 36 ? 'pinion12' : 'gear24';
   const liftMotor = (x: number, z: number, y: number, gy: number) => l.motors.forEach((d, i) => { const s = i % 2 ? -1 : 1, k = Math.floor(i / 2), px = x - k * C, pz = k ? z : z - C; g.push(motor(d, px, s * y, pz, s > 0 ? [0, 0, 0] : [180, 0, 0]), P(pin, px, s * gy, pz), b(px, s * (y + (gy + 0.008 - y) / 2), pz, 0.0064, gy + 0.008 - y, 0.0064, 'steel')); });
@@ -107,13 +108,13 @@ export function robotTree(c: RobotConfig): RobotTree {
   mechs.forEach((_, k) => { const q = mechBodies(c, k); bodies.push(...q.bodies); links.push(...q.links); });
   for (const side of ['front', 'back'] as const) { const ch = channel(c, side); if (ch) bodies[0].geoms = bodies[0].geoms.flatMap(q => notch(q, side === 'front' ? [o.front - ch.deep, 9] : [-9, o.tail + ch.deep], [ch.y - ch.half, ch.y + ch.half])); }
   // A mechanism that runs through the whole robot: the frame is split in two, and what stood in the middle moves onto the sides.
-  const way = Math.max(0, ...mechs.map(m => PLUGINS[m.type]?.through ?? 0)); if (way) bodies[0].geoms = bodies[0].geoms.flatMap(q => { const room = q.part && ASIDE[q.part]; return room ? [{ ...q, p: [q.p[0], room > 0 ? way + room : -way + room, Math.max(q.p[2], deck + 0.004)] as V }] : notch(q, [-9, 9], [-way, way]); });
+  if (way) bodies[0].geoms = bodies[0].geoms.flatMap(q => { const room = q.part && q.part !== 'reservoir' && ASIDE[q.part]; return room ? [{ ...q, p: [q.p[0], room > 0 ? way + room : -way + room, Math.max(q.p[2], deck + 0.004)] as V }] : notch(q, [-9, 9], [-way, way]); });
   // The frame takes what is left of the weight in the settings, so the whole robot weighs just that, whatever is built on.
   const over = bodies.reduce((a, q) => a + q.kg, 0) - c.massKg; if (Math.abs(over) > 1e-6) { const f = bodies[0], to = Math.max(1, f.kg - over), k = to / f.kg; f.kg = to; f.inertia = f.inertia.map(v => v * k) as V; }
   return { bodies, links, ghosts };
 }
 /** How far beside a channel through the robot these go, to the left or the right. */
-const ASIDE: Record<string, number> = { brain: 0.052, radio: -0.03, battery: -0.06, reservoir: -0.06, solenoid: -0.03 };
+const ASIDE: Record<string, number> = { brain: 0.052, radio: -0.03, battery: -0.06, solenoid: -0.03 };
 /** Cuts the channel of a recessed intake out of a chassis part: what is left of a straight beam or box on either side of it. */
 function notch(q: Geom, x: [number, number], y: [number, number]): Geom[] {
   if (q.s !== 'box' || q.look === 'part' || q.r?.some(v => v) || q.p[2] - q.d[2] / 2 > 0.2) return [q]; const x0 = q.p[0] - q.d[0] / 2, x1 = q.p[0] + q.d[0] / 2, y0 = q.p[1] - q.d[1] / 2, y1 = q.p[1] + q.d[1] / 2; if (x1 <= x[0] || x0 >= x[1] || y1 <= y[0] || y0 >= y[1]) return [q];

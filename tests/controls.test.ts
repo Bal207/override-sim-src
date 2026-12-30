@@ -24,11 +24,11 @@ describe('reading the devices', () => {
   let ramp = [0, 0, 0];
   function before(dt: number, held: Set<string>, g: ReturnType<typeof pad> | null, o: { face?: number; tank?: boolean; code?: boolean }) {
     const out = idlePad(), k = (...c: string[]) => +c.some(x => held.has(x)); if (!o.code && !o.tank && typeof o.face === 'number') out.face = o.face;
-    if (g) { out.axes = [g.axes[0] * 127, -g.axes[1] * 127, g.axes[2] * 127, -g.axes[3] * 127]; if (o.tank && !o.code && Math.abs(out.axes[2]) < 12 && Math.abs(out.axes[0]) > 12) out.axes[2] = out.axes[0]; for (const [i, b] of o.code ? CODE_PAD : PAD) if (g.buttons[i]?.pressed) out.buttons |= b; }
+    if (g) { out.axes = [shape(g.axes[0], 0, 0.5) * 127, shape(-g.axes[1], 0, 0.5) * 127, shape(g.axes[2], 0, 0.5) * 127, shape(-g.axes[3], 0, 0.5) * 127]; if (o.tank && !o.code && Math.abs(out.axes[2]) < 12 && Math.abs(out.axes[0]) > 12) out.axes[2] = out.axes[0]; for (const [i, b] of o.code ? CODE_PAD : PAD) if (g.buttons[i]?.pressed) out.buttons |= b; }
     let want = [k('KeyD') - k('KeyA'), k('KeyW') - k('KeyS'), k('ArrowRight', 'KeyL') - k('ArrowLeft', 'KeyJ')]; if (o.code) { if (held.has('ArrowUp')) want[1] = 1; if (held.has('ArrowDown')) want[1] = -1; }
     else { want[2] = Math.max(-1, Math.min(1, want[2] + k('KeyE') - k('KeyQ'))); if (o.tank) want = [0, want[1], Math.max(-1, Math.min(1, want[2] + want[0]))]; else { const n = Math.hypot(want[0], want[1]); if (n > 1) { want[0] /= n; want[1] /= n; } } }
-    const [up, down] = o.code ? [7, 14] : [10, 18]; ramp = ramp.map((v, i) => { const d = want[i] - v, m = dt * (want[i] ? up : down); return v + Math.max(-m, Math.min(m, d)); });
-    if (ramp.some(v => Math.abs(v) > 0.01)) { const s = k('ShiftLeft', 'ShiftRight') ? 0.4 : 1; out.axes = [ramp[0] * 127 * s, ramp[1] * 127 * s, ramp[2] * 100 * s, 0]; }
+    const [up, down] = o.code ? [7, 14] : [8, 12]; ramp = ramp.map((v, i) => { const d = want[i] - v, m = dt * (want[i] ? up : down); return v + Math.max(-m, Math.min(m, d)); });
+    if (ramp.some(v => Math.abs(v) > 0.01)) { const s = k('ShiftLeft', 'ShiftRight') ? 0.4 : 1, q = o.code ? ramp : ramp.map(v => shape(v, 0, 0.5)); out.axes = [q[0] * 127 * s, q[1] * 127 * s, q[2] * 127 * s, 0]; }
     for (const [c, b] of Object.entries(o.code ? CODE_KEYS : KEYS)) if (held.has(c)) out.buttons |= b; return out;
   }
   test('nothing changes for anybody who maps nothing', () => {
@@ -54,13 +54,13 @@ describe('reading the devices', () => {
   });
   test('a V5 controller seen as a gamepad presses its own buttons', () => {
     const at = (axes: number[], down: number[], o = {}) => { pads = [pad(axes, down, 'VEX V5 Controller (Vendor: 2888 Product: 0503)', '', 8)]; return input.readPad(0.01, o); }, rest = 23 / 7;
-    const r = at([0.5, -1, -0.25, 0, 0, 0.75, 0, 0, 0, rest], [4, 3], { code: true }); expect(r.name).toBe('V5 controller'); expect(r.pad.buttons).toBe(BTN.L1 | BTN.X); expect(r.pad.axes).toEqual([63.5, 127, -31.75, -95.25]);
+    const r = at([0.5, -1, -0.25, 0, 0, 0.75, 0, 0, 0, rest], [4, 3], { code: true }); expect(r.name).toBe('V5 controller'); expect(r.pad.buttons).toBe(BTN.L1 | BTN.X); expect(r.pad.axes).toEqual([shape(0.5, 0, 0.5) * 127, 127, shape(-0.25, 0, 0.5) * 127, shape(-0.75, 0, 0.5) * 127]);
     expect(at([0, 0, 0, 0, 0, 0, 0, 0, 0, -1], []).pad.buttons).toBe(BTN.UP); expect(at([0, 0, 0, 0, 0, 0, 0, 0, 0, rest], []).used).toBe(false); expect(at([0, 0, 0, -1], []).pad.axes[3] + 0).toBe(127);
   });
   test('a gamepad with a layout of its own can be mapped', () => {
     const p = controls.profiles[0]; setInputs(p, 'pad', 'builtin', 'LY', ['a5r']); setInputs(p, 'pad', 'builtin', 'L1', ['a2+']); setInputs(p, 'pad', 'builtin', 'R1', ['h9u']); setInputs(p, 'pad', 'builtin', 'turnR', ['b3']);
     pads = [pad([0, 0, 1, 0, 0, -1, 0, 0, 0, -1], [], 'Odd stick', '', 12)]; let r = input.readPad(0.01).pad; expect(r.axes[1]).toBe(127); expect(r.buttons).toBe(BTN.L1 | BTN.R1);
-    pads = [pad([0, 0, -1, 0, 0, 0, 0, 0, 0, 3.2], [3], 'Odd stick', '', 12)]; for (let i = 0; i < 30; i++) r = input.readPad(0.02).pad; expect(r.axes[2]).toBe(100); expect(r.buttons & (BTN.L1 | BTN.R1)).toBe(0);
+    pads = [pad([0, 0, -1, 0, 0, 0, 0, 0, 0, 3.2], [3], 'Odd stick', '', 12)]; for (let i = 0; i < 30; i++) r = input.readPad(0.02).pad; expect(r.axes[2]).toBe(127); expect(r.buttons & (BTN.L1 | BTN.R1)).toBe(0);
   });
   test('tank driving is seen from the robot, everything else from the camera', () => {
     controls.profiles[0].sticks.pad.style = 'tank'; pads = [pad([0, -1, 0, 1])]; const o = { face: 90, heading: 359.7 }; let r = input.readPad(0.01, o).pad; expect(r.face).toBe('robot'); expect(r.axes.map(v => v + 0).slice(0, 3)).toEqual([0, 0, 127]);
@@ -102,7 +102,7 @@ describe('mapping', () => {
 describe('sticks', () => {
   test('dead zone and curve', () => { for (const v of [-1, -0.37, 0.02, 0.9]) expect(shape(v, 0, 0)).toBe(v); expect(shape(0.1, 0.1, 0)).toBe(0); expect(shape(0.55, 0.1, 0)).toBeCloseTo(0.5); for (const d of [0, 0.2]) for (const c of [0, 0.5, 1]) { expect(shape(1, d, c)).toBeCloseTo(1); expect(shape(-1, d, c)).toBeCloseTo(-1); } expect(shape(0.5, 0, 1)).toBeCloseTo(0.125); let last = -1; for (let v = -1; v <= 1; v += 0.01) { const y = shape(v, 0.15, 0.7); expect(y).toBeGreaterThanOrEqual(last - 1e-9); last = y; } });
   test('styles, swap, turn round and speed', () => {
-    const s = plainSticks(), f = (r: [number, number, number, number], o: Partial<typeof s>, m: Mode = 'builtin') => shapeSticks(r, { ...s, ...o }, m).map(v => v + 0);
+    const s = { ...plainSticks(), curve: 0 }, f = (r: [number, number, number, number], o: Partial<typeof s>, m: Mode = 'builtin') => shapeSticks(r, { ...s, ...o }, m).map(v => v + 0);
     expect(f([0.1, 0.2, 0.3, 0.4], {})).toEqual([0.1, 0.2, 0.3, 0.4]); expect(f([0.5, 1, 0, 0], { style: 'arcade' })).toEqual([0, 1, 0.5, 0]); expect(f([0, 1, 0, 1], { style: 'tank' }).slice(0, 3)).toEqual([0, 1, 0]); expect(f([0, 1, 0, -1], { style: 'tank' }).slice(0, 3)).toEqual([0, 0, 1]);
     expect(f([0.1, 0.2, 0.3, 0.4], { swap: true })).toEqual([0.3, 0.4, 0.1, 0.2]); expect(f([0, 1, 0, 0], { invert: { ...s.invert, LY: true } })[1]).toBe(-1); expect(f([0, 1, 1, 0], { drive: 0.5, turn: 1.5 }).slice(1, 3)).toEqual([0.5, 1]);
     expect(f([0, 1, 0, -1], { style: 'tank', drive: 0.5 }, 'code')).toEqual([0, 1, 0, -1]); // your own code reads the sticks as they are

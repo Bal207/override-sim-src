@@ -43,7 +43,9 @@ export const DEFAULTS: Record<Device, Record<Mode, Binds>> = {
   pad: { builtin: { ...STICK, L1: ['b1'], L2: ['b2'], X: ['b3'], R1: ['b7', 'b12'], R2: ['b6', 'b13'], LEFT: ['b4', 'b14'], RIGHT: ['b5', 'b15'], Y: ['b10'], B: ['b11'], A: ['b8'] }, code: V5 },
   vex: { builtin: V5, code: V5 },
 };
-export const plainSticks = (): Sticks => ({ dead: 0, curve: 0, drive: 1, turn: 1, swap: false, style: 'split', invert: { LX: false, LY: false, RX: false, RY: false } });
+/** Default curve: gentler small movements, full speed at the edge. */
+export const DEFAULT_CURVE = 0.5;
+export const plainSticks = (): Sticks => ({ dead: 0, curve: DEFAULT_CURVE, drive: 1, turn: 1, swap: false, style: 'split', invert: { LX: false, LY: false, RX: false, RY: false } });
 export const newProfile = (name: string): Profile => ({ name, binds: { keys: { builtin: {}, code: {} }, pad: { builtin: {}, code: {} }, vex: { builtin: {}, code: {} } }, sticks: { pad: plainSticks(), vex: plainSticks() } });
 export const VIEWS: [View, string][] = [['driver', 'Driver'], ['chase', 'Chase'], ['onboard', 'Robot'], ['free', 'Free'], ['plan', 'Top']];
 export const allSteer = (s: Steer) => Object.fromEntries(VIEWS.map(([v]) => [v, s])) as Record<View, Steer>;
@@ -73,7 +75,7 @@ const cleanName = (v: unknown, or: string) => (typeof v === 'string' && v.trim()
 export function readProfile(v: unknown, or = 'Profile'): Profile {
   const o = bag(v), p = newProfile(cleanName(o.name, or)), b = bag(o.binds), s = bag(o.sticks);
   for (const d of DEVICES) for (const m of MODES) { const from = bag(bag(b[d])[m]); for (const t of TARGETS) if (Array.isArray(from[t])) { const got = from[t] as unknown[], ok = got.filter(i => fits(d, t, i)) as Input[]; if (ok.length || !got.length) setInputs(p, d, m, t, ok); } }
-  for (const d of ['pad', 'vex'] as const) { const x = bag(s[d]), i = bag(x.invert); p.sticks[d] = { dead: within(x.dead, 0, 0.4, 0), curve: within(x.curve, 0, 1, 0), drive: within(x.drive, 0.2, 1.5, 1), turn: within(x.turn, 0.2, 1.5, 1), swap: x.swap === true, style: x.style === 'arcade' || x.style === 'tank' ? x.style : 'split', invert: { LX: i.LX === true, LY: i.LY === true, RX: i.RX === true, RY: i.RY === true } }; }
+  for (const d of ['pad', 'vex'] as const) { const x = bag(s[d]), i = bag(x.invert), d0 = plainSticks(); p.sticks[d] = { dead: within(x.dead, 0, 0.4, d0.dead), curve: within(x.curve, 0, 1, d0.curve), drive: within(x.drive, 0.2, 1.5, d0.drive), turn: within(x.turn, 0.2, 1.5, d0.turn), swap: x.swap === true, style: x.style === 'arcade' || x.style === 'tank' ? x.style : d0.style, invert: { LX: i.LX === true, LY: i.LY === true, RX: i.RX === true, RY: i.RY === true } }; }
   return p;
 }
 /** Saved settings of any age or state. Whatever cannot be used falls back to its default. */

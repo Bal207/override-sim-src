@@ -166,6 +166,16 @@ export function speedAlong(c: RobotConfig, f: number, l: number) {
   let best = Infinity; for (const k of wheels(c)) { const g = c.drive.groups[k.group], d = Math.abs(k.ux * f + k.uy * l); if (d > 0.05 && g.motors.length) best = Math.min(best, (groupFree(g) * k.r * k.gain) / d); }
   return Number.isFinite(best) ? best / IN : 0;
 }
+/** Fastest turn on the spot, degrees per second. Unpowered wheels do not limit it. */
+export function turnRate(c: RobotConfig) {
+  let best = Infinity;
+  for (const k of wheels(c)) {
+    const g = c.drive.groups[k.group]; if (!g.motors.length) continue;
+    const lever = Math.abs(k.x * k.uy - k.y * k.ux); if (lever <= 1e-6) continue;
+    best = Math.min(best, (Math.abs(groupFree(g)) * k.r * k.gain) / lever);
+  }
+  return Number.isFinite(best) ? (best * 180) / Math.PI : 0;
+}
 /** True when the powered wheels can move the robot in every direction without turning. */
 export function holonomic(c: RobotConfig) {
   const ws = wheels(c), p = ws.filter(k => c.drive.groups[k.group].motors.length); if (ws.some(k => k.type === 'traction')) return false;

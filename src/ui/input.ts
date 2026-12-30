@@ -1,7 +1,7 @@
 // Keyboard, gamepads and the V5 controller, read through the user's mapping (controls.ts) into one Pad.
 import { BTN, idlePad, type Pad } from '../core/session.ts';
 import type { RobotConfig } from '../core/robot.ts';
-import { BUTTONS, MATCH, TARGETS, axisOf, brandOf, defaultControls, inputLabel, inputsOf, isV5, keyHelp as helpFor, pressed, profileOf, shapeSticks, v5Layout, type Brand, type Controls, type MatchAct, type Mode, type RawPad, type Target } from './controls.ts';
+import { BUTTONS, DEFAULT_CURVE, MATCH, TARGETS, axisOf, brandOf, defaultControls, inputLabel, inputsOf, isV5, keyHelp as helpFor, pressed, profileOf, shape, shapeSticks, v5Layout, type Brand, type Controls, type MatchAct, type Mode, type RawPad, type Target } from './controls.ts';
 import { VexSerial } from './vex-serial.ts';
 const held = new Set<string>(); export const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '');
 let from: () => Controls = (() => { const c = defaultControls(); return () => c; })();
@@ -30,7 +30,7 @@ let course: number | null = null, seenH = 0, calm = 0;
 function keep(out: Pad, turn: number, heading: number, dt: number) {
   const off = (a: number, b: number) => ((a - b + 540) % 360) - 180, rate = dt > 0 ? Math.abs(off(heading, seenH)) / dt : 0; seenH = heading; if (turn || Math.abs(out.axes[2]) >= 6 || Math.hypot(out.axes[0], out.axes[1]) <= 6) { course = null; calm = 0; return; }
   if (course === null) { calm = rate < 40 ? calm + dt : 0; if (calm >= 0.1) course = heading; return; } const e = off(course, heading); if (Math.abs(e) > 25) { course = null; calm = 0; return; /* pushed round: the driver decides */ }
-  if (Math.abs(e) > 0.4) out.axes[2] = Math.sign(e) * Math.min(40, 6 + Math.abs(e) * 4); // below 6 a stick counts as centred
+  if (Math.abs(e) > 0.4) out.axes[2] = Math.sign(e) * Math.min(12, 6 + Math.abs(e) * 0.6); // below 6 a stick counts as centred
 }
 /** Seconds in which held keys and sticks swing over to a new meaning of "forward", so the robot curves into it when the camera changes. */
 const SWING = 0.2; let before: { face: Pad['face']; x: number; y: number } = { face: null, x: 0, y: 0 }, swing = { x: 0, y: 0, t: 0 };
@@ -64,8 +64,8 @@ export function readPad(dt: number, o: { face?: Pad['face']; heading?: number; t
   let want = [on('right') - on('left'), on('fwd') - on('back'), on('turnR') - on('turnL'), on('ryUp') - on('ryDown')];
   if (!o.code) { if (o.tank) want = [0, want[1], Math.max(-1, Math.min(1, want[2] + want[0])), 0]; else { want[3] = 0; const n = Math.hypot(want[0], want[1]); if (n > 1) { want[0] /= n; want[1] /= n; } } }
   if (easy && want[2] !== 0 && want[0] === 0 && want[1] === 0) want[2] *= 0.7; // a quick turn tap should turn a little, not spin
-  const [up, down] = o.code ? [7, 14] : easy ? [1 / 0.12, 1 / 0.06] : [10, 18]; ramp = ramp.map((v, i) => { const d = want[i] - v, m = dt * (want[i] ? up : down); return v + Math.max(-m, Math.min(m, d)); }); // keys act like a quick thumb, not a switch
-  if (ramp.some(v => Math.abs(v) > 0.01)) { const s = on('slow') ? 0.4 : 1; out.axes = [ramp[0] * 127 * s, ramp[1] * 127 * s, ramp[2] * 100 * s, ramp[3] * 127 * s]; if (byView) out.face = o.face; }
+  const [up, down] = o.code ? [7, 14] : easy ? [1 / 0.14, 1 / 0.09] : [8, 12]; ramp = ramp.map((v, i) => { const d = want[i] - v, m = dt * (want[i] ? up : down); return v + Math.max(-m, Math.min(m, d)); }); // keys act like a quick thumb, not a switch
+  if (ramp.some(v => Math.abs(v) > 0.01)) { const s = on('slow') ? 0.4 : 1, k = o.code ? ramp : ramp.map(v => shape(v, 0, DEFAULT_CURVE)); out.axes = [k[0] * 127 * s, k[1] * 127 * s, k[2] * 127 * s, k[3] * 127 * s]; if (byView) out.face = o.face; }
   if (easy && o.hold && o.heading !== undefined) keep(out, want[2], o.heading, dt); else course = null;
   swung(out, dt, o.heading);
   for (const t of BUTTONS) if (keyOn(t) || padOn(t)) out.buttons |= BTN[t];

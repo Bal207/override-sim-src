@@ -124,7 +124,7 @@ export class ClampLive implements MechLive {
 const clamp: MechPlugin = {
   ...base, games: only, name: 'Goal clamp', about: 'Two jaws at the back close on the rim of a mobile goal and hold it while the hooks fill it.', power: ['piston'], holds: false, does: ['Clamp or let go'], out: 0.5, up: 2, ratio: 1, fields: [],
   acts: ['grip'], names: { grip: ['Clamp', 'Let go', 'Clamp'] }, say: (_m, _a, v) => (v ? 'Clamp the goal' : 'Let go of the goal'), kg: () => 0.35, live: k => new ClampLive(k),
-  build(k) { for (const s of [-1, 1]) k.fix(box(0.02, s * 0.05, 0.062, 0.07, 0.0254, 0.006, { look: 'pad' }), box(-0.01, s * 0.05, 0.075, 0.03, 0.0127, 0.03)); k.fix(box(-0.012, 0, 0.09, 0.0127, 0.12, 0.0127), piece('cylinder', -0.05, 0.03, 0.1, [0, 0, 0], { scale: [1, 0.55, 0.8] }), piece('reservoir', -0.09, k.half - 0.045, 0.12)); },
+  build(k) { for (const s of [-1, 1]) k.fix(box(0.02, s * 0.05, 0.062, 0.07, 0.0254, 0.006, { look: 'pad' }), box(-0.01, s * 0.05, 0.075, 0.03, 0.0127, 0.03)); k.fix(box(-0.012, 0, 0.09, 0.0127, 0.12, 0.0127), piece('cylinder', -0.05, 0.03, 0.1, [0, 0, 0], { scale: [1, 0.55, 0.8] }), piece('reservoir', -0.11, k.half - 0.045, 0.12, [0, 0, 90])); },
 };
 
 // ---------- wall stake arm ----------
