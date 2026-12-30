@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BTN, idlePad, type Pad } from '../src/core/session.ts';
 import { DEFAULT_ROBOT } from '../src/core/robot.ts';
-import { DEFAULTS, bind, clashes, defaultControls, exportProfile, fits, handOver, hat, importProfile, inputsOf, isDefault, isV5, jobs, keyAllowed, keyHelp, keyLabel, moved, newProfile, padLabel, plainSticks, readControls, setInputs, shape, shapeSticks, v5Layout, type Device, type Mode } from '../src/ui/controls.ts';
+import { DEFAULTS, DEFAULT_CURVE, bind, clashes, defaultControls, exportProfile, fits, handOver, hat, importProfile, inputsOf, isDefault, isV5, jobs, keyAllowed, keyHelp, keyLabel, moved, newProfile, padLabel, plainSticks, readControls, setInputs, shape, shapeSticks, v5Layout, type Device, type Mode } from '../src/ui/controls.ts';
 import { StateReader, VexSerial, asPad, readLine, writeLine, type V5State } from '../src/ui/vex-serial.ts';
 import { defaults, revive } from '../src/ui/store.ts';
 
@@ -17,21 +17,28 @@ describe('reading the devices', () => {
   let controls = defaultControls(); beforeEach(() => { controls = defaultControls(); input.useControls(() => controls); pads = []; on.blur.forEach(f => f({})); input.mute(false); for (let i = 0; i < 20; i++) input.readPad(0.1); input.padActs(); });
   const pad = (axes: number[], down: number[] = [], id = 'Test pad (STANDARD GAMEPAD Vendor: 045e Product: 028e)', mapping = 'standard', n = 17) => ({ id, mapping, connected: true, axes, buttons: Array.from({ length: n }, (_, i) => ({ pressed: down.includes(i), value: +down.includes(i) })) });
 
-  // The reading as it was before keys could be changed.
+  // The reading expected for the default mapping.
   const CODE_KEYS: Record<string, number> = { KeyI: BTN.R1, KeyK: BTN.R2, Space: BTN.L1, KeyF: BTN.L2, KeyG: BTN.X, KeyQ: BTN.LEFT, KeyE: BTN.RIGHT, KeyZ: BTN.Y, KeyX: BTN.B, KeyC: BTN.A, KeyT: BTN.UP, KeyB: BTN.DOWN };
   const KEYS: Record<string, number> = { KeyC: BTN.L1, KeyF: BTN.L2, KeyG: BTN.X, KeyI: BTN.R1, ArrowUp: BTN.R1, KeyK: BTN.R2, ArrowDown: BTN.R2, KeyZ: BTN.LEFT, KeyX: BTN.RIGHT, KeyB: BTN.B, KeyY: BTN.Y, KeyT: BTN.A, KeyU: BTN.UP, KeyN: BTN.DOWN };
   const CODE_PAD = [[4, BTN.L1], [6, BTN.L2], [5, BTN.R1], [7, BTN.R2], [12, BTN.UP], [13, BTN.DOWN], [14, BTN.LEFT], [15, BTN.RIGHT], [0, BTN.B], [1, BTN.A], [2, BTN.Y], [3, BTN.X]], PAD = [[1, BTN.L1], [2, BTN.L2], [3, BTN.X], [7, BTN.R1], [12, BTN.R1], [6, BTN.R2], [13, BTN.R2], [4, BTN.LEFT], [14, BTN.LEFT], [5, BTN.RIGHT], [15, BTN.RIGHT], [10, BTN.Y], [11, BTN.B], [8, BTN.A]];
   let ramp = [0, 0, 0];
   function before(dt: number, held: Set<string>, g: ReturnType<typeof pad> | null, o: { face?: number; tank?: boolean; code?: boolean }) {
     const out = idlePad(), k = (...c: string[]) => +c.some(x => held.has(x)); if (!o.code && !o.tank && typeof o.face === 'number') out.face = o.face;
-    if (g) { out.axes = [shape(g.axes[0], 0, 0.5) * 127, shape(-g.axes[1], 0, 0.5) * 127, shape(g.axes[2], 0, 0.5) * 127, shape(-g.axes[3], 0, 0.5) * 127]; if (o.tank && !o.code && Math.abs(out.axes[2]) < 12 && Math.abs(out.axes[0]) > 12) out.axes[2] = out.axes[0]; for (const [i, b] of o.code ? CODE_PAD : PAD) if (g.buttons[i]?.pressed) out.buttons |= b; }
+    if (g) { out.axes = [shape(g.axes[0], 0, DEFAULT_CURVE) * 127, shape(-g.axes[1], 0, DEFAULT_CURVE) * 127, shape(g.axes[2], 0, DEFAULT_CURVE) * 127, shape(-g.axes[3], 0, DEFAULT_CURVE) * 127]; if (o.tank && !o.code && Math.abs(out.axes[2]) < 12 && Math.abs(out.axes[0]) > 12) out.axes[2] = out.axes[0]; for (const [i, b] of o.code ? CODE_PAD : PAD) if (g.buttons[i]?.pressed) out.buttons |= b; }
     let want = [k('KeyD') - k('KeyA'), k('KeyW') - k('KeyS'), k('ArrowRight', 'KeyL') - k('ArrowLeft', 'KeyJ')]; if (o.code) { if (held.has('ArrowUp')) want[1] = 1; if (held.has('ArrowDown')) want[1] = -1; }
     else { want[2] = Math.max(-1, Math.min(1, want[2] + k('KeyE') - k('KeyQ'))); if (o.tank) want = [0, want[1], Math.max(-1, Math.min(1, want[2] + want[0]))]; else { const n = Math.hypot(want[0], want[1]); if (n > 1) { want[0] /= n; want[1] /= n; } } }
     const [up, down] = o.code ? [7, 14] : [8, 12]; ramp = ramp.map((v, i) => { const d = want[i] - v, m = dt * (want[i] ? up : down); return v + Math.max(-m, Math.min(m, d)); });
-    if (ramp.some(v => Math.abs(v) > 0.01)) { const s = k('ShiftLeft', 'ShiftRight') ? 0.4 : 1, q = o.code ? ramp : ramp.map(v => shape(v, 0, 0.5)); out.axes = [q[0] * 127 * s, q[1] * 127 * s, q[2] * 127 * s, 0]; }
+    if (ramp.some(v => Math.abs(v) > 0.01)) { const s = k('ShiftLeft', 'ShiftRight') ? 0.4 : 1, d = Math.hypot(ramp[0], ramp[1]), f = !o.code && d > 1e-6 ? shape(d, 0, DEFAULT_CURVE) / d : 1, q = o.code ? ramp : [ramp[0] * f, ramp[1] * f, ramp[2], ramp[3]]; out.axes = [q[0] * 127 * s, q[1] * 127 * s, q[2] * 127 * s, 0]; }
     for (const [c, b] of Object.entries(o.code ? CODE_KEYS : KEYS)) if (held.has(c)) out.buttons |= b; return out;
   }
-  test('nothing changes for anybody who maps nothing', () => {
+  test('a turn key reaches full turn at once, and a diagonal drive is as fast as a straight one', () => {
+    fire('keydown', 'KeyE'); const turn = input.readPad(0.14, { easy: true }).pad.axes[2]; expect(turn).toBeCloseTo(127, 0);
+    on.blur.forEach(f => f({})); for (let i = 0; i < 20; i++) input.readPad(0.1);
+    fire('keydown', 'KeyW'); const fwd = input.readPad(0.14, { easy: true }).pad.axes;
+    on.blur.forEach(f => f({})); for (let i = 0; i < 20; i++) input.readPad(0.1);
+    fire('keydown', 'KeyW'); fire('keydown', 'KeyD'); const diag = input.readPad(0.14, { easy: true }).pad.axes; expect(Math.hypot(diag[0], diag[1])).toBeCloseTo(fwd[1], 0);
+  });
+  test('every key and stick reads as mapped', () => {
     // Opposite keys for one direction at once are left out: they now always cancel.
     const groups = [['KeyA'], ['KeyD'], ['KeyW'], ['KeyS'], ['KeyJ'], ['KeyL'], ['KeyQ'], ['KeyE'], ['ArrowLeft'], ['ArrowRight'], ['ShiftLeft'], ['KeyC'], ['KeyF', 'KeyG'], ['KeyI'], ['KeyK'], ['ArrowUp'], ['ArrowDown'], ['Space'], ['KeyZ', 'KeyX'], ['KeyB', 'KeyY', 'KeyT', 'KeyU', 'KeyN'], []]; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (const o of [{}, { face: 90 }, { tank: true }, { code: true }, { code: true, tank: true }]) { ramp = [0, 0, 0]; on.blur.forEach(f => f({})); pads = []; for (let i = 0; i < 20; i++) input.readPad(0.1, o);
@@ -54,7 +61,7 @@ describe('reading the devices', () => {
   });
   test('a V5 controller seen as a gamepad presses its own buttons', () => {
     const at = (axes: number[], down: number[], o = {}) => { pads = [pad(axes, down, 'VEX V5 Controller (Vendor: 2888 Product: 0503)', '', 8)]; return input.readPad(0.01, o); }, rest = 23 / 7;
-    const r = at([0.5, -1, -0.25, 0, 0, 0.75, 0, 0, 0, rest], [4, 3], { code: true }); expect(r.name).toBe('V5 controller'); expect(r.pad.buttons).toBe(BTN.L1 | BTN.X); expect(r.pad.axes).toEqual([shape(0.5, 0, 0.5) * 127, 127, shape(-0.25, 0, 0.5) * 127, shape(-0.75, 0, 0.5) * 127]);
+    const r = at([0.5, -1, -0.25, 0, 0, 0.75, 0, 0, 0, rest], [4, 3], { code: true }); expect(r.name).toBe('V5 controller'); expect(r.pad.buttons).toBe(BTN.L1 | BTN.X); expect(r.pad.axes).toEqual([shape(0.5, 0, DEFAULT_CURVE) * 127, 127, shape(-0.25, 0, DEFAULT_CURVE) * 127, shape(-0.75, 0, DEFAULT_CURVE) * 127]);
     expect(at([0, 0, 0, 0, 0, 0, 0, 0, 0, -1], []).pad.buttons).toBe(BTN.UP); expect(at([0, 0, 0, 0, 0, 0, 0, 0, 0, rest], []).used).toBe(false); expect(at([0, 0, 0, -1], []).pad.axes[3] + 0).toBe(127);
   });
   test('a gamepad with a layout of its own can be mapped', () => {

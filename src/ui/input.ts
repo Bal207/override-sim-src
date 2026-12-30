@@ -30,7 +30,7 @@ let course: number | null = null, seenH = 0, calm = 0;
 function keep(out: Pad, turn: number, heading: number, dt: number) {
   const off = (a: number, b: number) => ((a - b + 540) % 360) - 180, rate = dt > 0 ? Math.abs(off(heading, seenH)) / dt : 0; seenH = heading; if (turn || Math.abs(out.axes[2]) >= 6 || Math.hypot(out.axes[0], out.axes[1]) <= 6) { course = null; calm = 0; return; }
   if (course === null) { calm = rate < 40 ? calm + dt : 0; if (calm >= 0.1) course = heading; return; } const e = off(course, heading); if (Math.abs(e) > 25) { course = null; calm = 0; return; /* pushed round: the driver decides */ }
-  if (Math.abs(e) > 0.4) out.axes[2] = Math.sign(e) * Math.min(12, 6 + Math.abs(e) * 0.6); // below 6 a stick counts as centred
+  if (Math.abs(e) > 0.4) out.axes[2] = Math.sign(e) * Math.min(14, 7 + Math.abs(e) * 0.5); // below 6 a stick counts as centred
 }
 /** Seconds in which held keys and sticks swing over to a new meaning of "forward", so the robot curves into it when the camera changes. */
 const SWING = 0.2; let before: { face: Pad['face']; x: number; y: number } = { face: null, x: 0, y: 0 }, swing = { x: 0, y: 0, t: 0 };
@@ -63,9 +63,14 @@ export function readPad(dt: number, o: { face?: Pad['face']; heading?: number; t
   }
   let want = [on('right') - on('left'), on('fwd') - on('back'), on('turnR') - on('turnL'), on('ryUp') - on('ryDown')];
   if (!o.code) { if (o.tank) want = [0, want[1], Math.max(-1, Math.min(1, want[2] + want[0])), 0]; else { want[3] = 0; const n = Math.hypot(want[0], want[1]); if (n > 1) { want[0] /= n; want[1] /= n; } } }
-  if (easy && want[2] !== 0 && want[0] === 0 && want[1] === 0) want[2] *= 0.7; // a quick turn tap should turn a little, not spin
   const [up, down] = o.code ? [7, 14] : easy ? [1 / 0.14, 1 / 0.09] : [8, 12]; ramp = ramp.map((v, i) => { const d = want[i] - v, m = dt * (want[i] ? up : down); return v + Math.max(-m, Math.min(m, d)); }); // keys act like a quick thumb, not a switch
-  if (ramp.some(v => Math.abs(v) > 0.01)) { const s = on('slow') ? 0.4 : 1, k = o.code ? ramp : ramp.map(v => shape(v, 0, DEFAULT_CURVE)); out.axes = [k[0] * 127 * s, k[1] * 127 * s, k[2] * 127 * s, k[3] * 127 * s]; if (byView) out.face = o.face; }
+  if (ramp.some(v => Math.abs(v) > 0.01)) {
+    const s = on('slow') ? 0.4 : 1;
+    // Shape the length of the drive, so a diagonal is as fast as a straight line. The turn ramp passes straight through, so it answers at once.
+    const d = Math.hypot(ramp[0], ramp[1]), f = !o.code && d > 1e-6 ? shape(d, 0, DEFAULT_CURVE) / d : 1;
+    const k = o.code ? ramp : [ramp[0] * f, ramp[1] * f, ramp[2], ramp[3]];
+    out.axes = [k[0] * 127 * s, k[1] * 127 * s, k[2] * 127 * s, k[3] * 127 * s]; if (byView) out.face = o.face;
+  }
   if (easy && o.hold && o.heading !== undefined) keep(out, want[2], o.heading, dt); else course = null;
   swung(out, dt, o.heading);
   for (const t of BUTTONS) if (keyOn(t) || padOn(t)) out.buttons |= BTN[t];

@@ -43,8 +43,8 @@ export const DEFAULTS: Record<Device, Record<Mode, Binds>> = {
   pad: { builtin: { ...STICK, L1: ['b1'], L2: ['b2'], X: ['b3'], R1: ['b7', 'b12'], R2: ['b6', 'b13'], LEFT: ['b4', 'b14'], RIGHT: ['b5', 'b15'], Y: ['b10'], B: ['b11'], A: ['b8'] }, code: V5 },
   vex: { builtin: V5, code: V5 },
 };
-/** Default curve: gentler small movements, full speed at the edge. */
-export const DEFAULT_CURVE = 0.5;
+/** Default curve: a little gentler near the centre, full speed at the edge. */
+export const DEFAULT_CURVE = 0.25;
 export const plainSticks = (): Sticks => ({ dead: 0, curve: DEFAULT_CURVE, drive: 1, turn: 1, swap: false, style: 'split', invert: { LX: false, LY: false, RX: false, RY: false } });
 export const newProfile = (name: string): Profile => ({ name, binds: { keys: { builtin: {}, code: {} }, pad: { builtin: {}, code: {} }, vex: { builtin: {}, code: {} } }, sticks: { pad: plainSticks(), vex: plainSticks() } });
 export const VIEWS: [View, string][] = [['driver', 'Driver'], ['chase', 'Chase'], ['onboard', 'Robot'], ['free', 'Free'], ['plan', 'Top']];

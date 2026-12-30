@@ -54,8 +54,8 @@ export class DriverControl {
     const R = this.r, h = (heading * Math.PI) / 180, s = Math.sin(h), c = Math.cos(h); let f = vx * s + vy * c, r = vx * c - vy * s; if (ease && this.aid) ({ fwd: f, right: r, turn: w } = this.aid(this.pad, { fwd: f, right: r, turn: w })); if (!ease || (R.liftIn < 6 && !R.sim.game && !this.antiTip)) { this.eased = null; this.smooth = null; return driveRobot(R, f, r, w); }
     // Ease the request itself, so keys and quick stick moves do not jerk the robot. Speeding up is gentler than slowing down.
     const q = (this.smooth ??= { f: 0, r: 0, w: 0 }), dt = 0.01, d = Math.hypot(f - q.f, r - q.r);
-    if (d > 1e-6) { const rising = Math.hypot(f, r) > Math.hypot(q.f, q.r) && f * q.f + r * q.r >= 0, k = Math.min(1, (rising ? 800 : 2800) * dt / d); q.f += (f - q.f) * k; q.r += (r - q.r) * k; }
-    const rise = Math.abs(w) > Math.abs(q.w) && w * q.w >= 0, step = (rise ? 3000 : 6000) * dt; q.w += Math.max(-step, Math.min(step, w - q.w)); f = q.f; r = q.r; w = q.w;
+    if (d > 1e-6) { const rising = Math.hypot(f, r) > Math.hypot(q.f, q.r) && f * q.f + r * q.r >= 0, k = Math.min(1, (rising ? 1600 : 3200) * dt / d); q.f += (f - q.f) * k; q.r += (r - q.r) * k; }
+    const rise = Math.abs(w) > Math.abs(q.w) && w * q.w >= 0, step = (rise ? 7000 : 9000) * dt; q.w += Math.max(-step, Math.min(step, w - q.w)); f = q.f; r = q.r; w = q.w;
     const a = Math.cos(R.yaw), b = Math.sin(R.yaw), [x, y] = R.velocity, e = (this.eased ??= { f: (x * a + y * b) / IN, r: (x * b - y * a) / IN }), k = steady(R, (f - e.f) * IN * 100, (e.r - r) * IN * 100); e.f += (f - e.f) * k; e.r += (r - e.r) * k;
     const om = (-w * Math.PI) / 180, v = e.f * IN, swing = Math.abs(om * v) > 1 ? Math.max(0.3, steady(R, 0, om * v)) : 1; driveRobot(R, e.f, e.r, w * swing);
   }

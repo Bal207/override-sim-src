@@ -85,7 +85,7 @@ useControls(() => S.controls); giveFeel();
 const themeButton = h('button', { class: 'icon', onclick: () => setTheme(isDark() ? 'light' : 'dark') });
 const el = { line: h('div', { class: 'line-host' }), red: h('span', {}, '0'), blue: h('span', {}, '0'), redNote: h('small'), blueNote: h('small'), time: h('span', {}, '0:00'), phase: h('small', {}, 'Loading'), note: h('small'), goals: h('div', { class: 'goals', role: 'group', 'aria-label': 'Stacks on each goal' }), hud: h('div', { class: 'hud' }), flags: h('div', { class: 'flags', role: 'status' }), run: h('div', { class: 'run' }), panel: h('div', { class: 'panel', role: 'tabpanel', id: 'panel' }), tabs: h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Areas' }), views: h('div', { class: 'views' }), scrub: h('div', { class: 'scrub' }), view: h('div', { class: 'view' }), clock: h('div', { class: 'clock' }) };
 const data = new Telemetry({ onClose: () => showData(false) }), dataButton = h('button', { class: 'act data-button', 'aria-pressed': 'false', title: 'Sensors, motors and battery of your robot, live', onclick: () => showData(!data.on) }, 'Data');
-const title = h('span', { class: 'page-title' }), loadsButton = h('button', { class: 'act', onclick: () => drawer(!('drawer' in document.body.dataset)) }, 'Loads'), inspector = h('div', { id: 'inspector' }), home = homeScreen({ games: () => gamePicker(), entries: () => entries(), fan: () => FAN() });
+const title = h('span', { class: 'page-title' }), loadsButton = h('button', { class: 'act', 'data-tour': 'loads', onclick: () => drawer(!('drawer' in document.body.dataset)) }, 'Loads'), inspector = h('div', { id: 'inspector' }), home = homeScreen({ games: () => gamePicker(), entries: () => entries(), fan: () => FAN() });
 el.clock.append(el.time, el.phase); el.scrub.style.display = 'none';
 document.getElementById('app')!.append(
   h('header', {}, h('div', { class: 'brand' }, homeButton(() => go('home')), title, h('button', { class: 'act play-bar', onclick: () => openMenu() }, 'Menu'), el.note), h('div', { class: 'board' }, h('div', { class: 'side red', role: 'group', 'aria-label': 'Red score' }, el.red, el.redNote), el.clock, h('div', { class: 'side blue', role: 'group', 'aria-label': 'Blue score' }, el.blue, el.blueNote)), h('div', { class: 'right' }, el.views, dataButton, h('div', { class: 'play-bar' }, loadsButton), themeButton)),
@@ -583,19 +583,17 @@ function act(a: MatchAct, mine: number[]) {
 /** The window for changing keys and buttons. A match on this computer waits meanwhile. */
 const controls = new ControlsPanel({ controls: () => S.controls, robot: () => (online.on && setup ? setup.robots[you()].config : myRobot(S)), view: camera, code: () => (setup && running() ? !!setup.robots[you()].code : S.control === 'code'), changed: () => { saveStore(S); overSig = ''; }, opened: () => { if (online.on || paused || !(running() || count)) return () => {}; setPaused(true); return () => { if (paused && !online.on) setPaused(false); }; }, closed: () => { if (tab !== 'code') drawPanel(); drawOver(); } });
 const tutorial = new Tutorial({
-  practice: () => {
+  prepare: () => {
     set(() => {
       const G = gameOf(S.game);
       S.kind = 'practice'; S.quick = ''; S.useRoutine = false; S.autonAi = false; S.control = 'builtin'; S.bare = true; S.alliance = 'red';
       S.start = { ...(G.starts[0] ?? defaults().start) };
     })();
-    go('play');
-    void reset().then(ok => { if (ok) void start(); });
   },
   setup: () => { choose('duel')(); go('setup'); },
   data: on => showData(on), drawer: on => drawer(on),
 });
-el.view.append(tutorial.el);
+document.body.append(tutorial.el);
 let askedAt = -9e9;
 /** One slip of the finger must not throw a match away. */
 function askReset() { if (running() && setup?.kind !== 'practice' && performance.now() - askedAt > 2000) { askedAt = performance.now(); flag(`Press ${padUsed || !actKey('reset') ? 'the reset button' : actKey('reset')} again to reset the match`, 'warn'); } else { askedAt = -9e9; void reset(); } }
@@ -612,7 +610,7 @@ function tick(now: number) {
   if (used) padUsed = true; if (!name) padUsed = false;
   if (replayButton && (replayButton.textContent === 'Pause') !== playing) replayButton.textContent = playing ? 'Pause' : 'Play';
   timeline.tick(dt); countDown(dt);
-  if (now - hudAt > 100) { hudAt = now; drawHud(); drawOver(); const tr = status?.robots[you()]; tutorial.check({ live: shell.at === 'play' && setup?.kind === 'practice' && status?.phase === 'driver' && !!tr, x: tr?.x ?? 0, y: tr?.y ?? 0, heading: tr?.heading ?? 0, view: camera(), keys: S.keys, data: data.on, drawer: 'drawer' in document.body.dataset }); if (tab === 'robot') bots.live(); if (tab === 'routine') editor.live(); const inv = JSON.stringify(status?.loads); if (tab === 'match' && inv !== invSig && !typing()) { invSig = inv; drawPanel(); } if (tab === 'routine' && !editor.overlay.hasAttribute('hidden') && running() && !document.querySelector('.overlay:active')) { editor.draw(); const st = status?.robots[0]?.step ?? -2; if (st !== stepNow) { stepNow = st; el.panel.querySelectorAll('.step').forEach(x => x.classList.toggle('now', +(x as HTMLElement).dataset.step! === st)); } } }
+  if (now - hudAt > 100) { hudAt = now; drawHud(); drawOver(); const tr = status?.robots[you()]; tutorial.check({ screen: shell.at, kind: setup?.kind ?? S.kind, live: shell.at === 'play' && setup?.kind === 'practice' && status?.phase === 'driver' && !!tr, x: tr?.x ?? 0, y: tr?.y ?? 0, heading: tr?.heading ?? 0, view: camera(), keys: S.keys, data: data.on, drawer: 'drawer' in document.body.dataset }); if (tab === 'robot') bots.live(); if (tab === 'routine') editor.live(); const inv = JSON.stringify(status?.loads); if (tab === 'match' && inv !== invSig && !typing()) { invSig = inv; drawPanel(); } if (tab === 'routine' && !editor.overlay.hasAttribute('hidden') && running() && !document.querySelector('.overlay:active')) { editor.draw(); const st = status?.robots[0]?.step ?? -2; if (st !== stepNow) { stepNow = st; el.panel.querySelectorAll('.step').forEach(x => x.classList.toggle('now', +(x as HTMLElement).dataset.step! === st)); } } }
   scene.render(dt, now); builder.render(); requestAnimationFrame(tick);
 }
 new ResizeObserver(() => { scene.resize(); overlay(); }).observe(el.view);
