@@ -1,14 +1,14 @@
 // The build view: a close-up of the robot, and a plan of the chassis where wheels and sensors can be dragged.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { dress, hall } from './look.ts';
+import { hall } from './look.ts';
 import { IN } from '../core/field.ts';
 import { mountOrigin } from '../core/parts.ts';
 import { MECHS, mechBox, mechsOf, opensUp, sideOf, sideYaw, startBox, val } from '../core/mechs.ts';
 import type { Mechanism } from '../core/mechs.ts';
 import { SENSORS, hasClaw, liftKin, outline, type RobotConfig, type WheelDef } from '../core/robot.ts';
 import { check, h, svg } from './dom.ts';
-import { poseAtRest, release, robotVisual, tileTexture } from './scene.ts';
+import { poseAtRest, release, robotVisual, tileMaterial } from './scene.ts';
 
 export type Pick = { k: 'mech'; /** -1 the built-in claw, -2 the built-in roller */ i: number } | { k: 'wheel'; g: number; i: number } | { k: 'sensor'; i: number } | null;
 export const same = (a: Pick, b: Pick) => JSON.stringify(a) === JSON.stringify(b);
@@ -38,13 +38,14 @@ export class Builder {
     this.plan.addEventListener('pointerdown', e => { if (e.target === this.plan) this.host.select(null); });
   }
   private start() {
-    const r = (this.r = new THREE.WebGLRenderer({ antialias: true })); this.box3.append(r.domElement); r.domElement.setAttribute('aria-label', 'Robot in 3D. Drag to look around.'); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.setPixelRatio(Math.min(2, devicePixelRatio));
-    const s = this.scene; s.background = this.back; s.environment = hall(r); s.environmentIntensity = 0.75;
-    const sun = new THREE.DirectionalLight('#fff', 2); sun.position.set(1.2, 1, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.003; Object.assign(sun.shadow.camera, { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.5, far: 5 });
-    const tex = tileTexture(); tex.offset.set(0.5, 0.5); tex.repeat.set(2, 2); const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.2192, 1.2192), dress(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }), 'foam')); floor.receiveShadow = true;
+    const r = (this.r = new THREE.WebGLRenderer({ antialias: true })); this.box3.append(r.domElement); r.domElement.setAttribute('aria-label', 'Robot in 3D. Drag to look around.'); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04; r.setPixelRatio(Math.min(2, devicePixelRatio));
+    const s = this.scene; s.background = this.back; s.environment = hall(r); s.environmentIntensity = 0.84;
+    const sun = new THREE.DirectionalLight('#fff', 2.05); sun.position.set(1.2, 1, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.003; sun.shadow.radius = 4; Object.assign(sun.shadow.camera, { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.5, far: 5 });
+    const fill = new THREE.DirectionalLight('#bad8ff', 0.35); fill.position.set(-1.6, -1.2, 1.4); const rim = new THREE.DirectionalLight('#ffefd2', 0.42); rim.position.set(-0.8, 1.6, 1.6);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.2192, 1.2192), tileMaterial()); floor.receiveShadow = true;
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.font = '700 56px "Archivo Variable", sans-serif'; g.textAlign = 'center'; g.fillText('Front', 128, 66); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const word = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.06), new THREE.MeshBasicMaterial({ map: t, transparent: true })); word.position.set(0.4, 0, 0.0015); word.rotation.z = -Math.PI / 2;
-    s.add(sun, new THREE.HemisphereLight('#fff', '#9aa0a3', 0.6), floor, word, this.live, this.mark, this.cube); this.cube.position.z = 9 * IN; this.cube.visible = false; (this.mark.material as THREE.LineBasicMaterial).depthTest = false; this.mark.renderOrder = 9;
+    s.add(sun, fill, rim, new THREE.HemisphereLight('#f5f9ff', '#737c80', 0.36), floor, word, this.live, this.mark, this.cube); this.cube.position.z = 9 * IN; this.cube.visible = false; (this.mark.material as THREE.LineBasicMaterial).depthTest = false; this.mark.renderOrder = 9;
     this.cam.up.set(0, 0, 1); this.cam.position.set(0.95, 0.8, 0.72); this.orbit = new OrbitControls(this.cam, r.domElement); this.orbit.target.set(0, 0, 0.17); Object.assign(this.orbit, { enableDamping: true, minDistance: 0.25, maxDistance: 3, maxPolarAngle: 1.56 }); this.orbit.update();
     new ResizeObserver(() => this.resize()).observe(this.box3); this.resize();
   }

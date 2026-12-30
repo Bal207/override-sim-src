@@ -166,7 +166,7 @@ const arm: MechPlugin = {
 const REGRIP = 0.9, STROKE = 2.3;
 /** How high a robot with the simple hang gets: teams wrote of about half an inch. */ const POPS = 0.02;
 export class ClimbLive implements MechLive {
-  private r: RobotSim; private m: Mechanism; private j: { q: number; v: number }; /** level it is going to; 0 lets the robot down */ private goal = 0; private pause = 0; /** levels it has reached */ private rung = 0; private a = 0; private v = 0; at: { x: number; y: number; z: number; yaw: number } | null = null; private pull: { x: number; y: number; yaw: number } | null = null;
+  private r: RobotSim; private m: Mechanism; private j: { q: number; v: number }; /** level it is going to; 0 lets the robot down */ private goal = 0; private pause = 0; /** levels it has reached */ private rung = 0; private a = 0; private v = 0; at: { x: number; y: number; z: number; yaw: number } | null = null; private pull: { x: number; y: number; yaw: number } | null = null; /** seconds UP has been held, and whether it is carrying the robot all the way up */ private held = 0; private carrying = false; /** UP was let go, or a period ended: hold this height */ private stopped = false;
   constructor(k: MechSim) { this.r = k.r; this.m = k.m; this.simple = k.m.type === HANG1; this.j = k.r.sim.joint(`r${k.r.index}_m${k.k}_hook`); }
   private get w() { return worldOf(this.r); }
   /** The simple hang: air folds two hooks out and the push into the rung lifts the robot a little. */ readonly simple: boolean;
@@ -174,23 +174,47 @@ export class ClimbLive implements MechLive {
   private get heights() { return this.simple ? [0, POPS] : HANG; }
   /** Highest level this robot can reach. */ get most() { return this.simple ? 1 : Math.round(this.m.set.level ?? 2); }
   get level() { return this.at ? this.heights.reduce((n, h, i) => (i && this.at!.z >= h - 0.01 ? i : n), 0) : 0; }
-  get word() { return this.at ? (this.goal ? (this.level >= this.goal ? `hanging at level ${this.level}` : `climbing to level ${this.goal}`) : 'coming down') : this.near() ? 'at the ladder' : 'folded'; }
+  get word() {
+    if (!this.at) return this.near(true) ? 'ready at the ladder' : 'folded';
+    if (this.stopped) return this.level ? `holding at level ${this.level}` : 'holding on the ladder';
+    if (!this.goal) return 'coming down';
+    if (this.level >= this.goal) return `hanging at level ${this.level}`;
+    return `climbing to level ${this.goal}${this.level ? `, at level ${this.level}` : ''}`;
+  }
   loaded() { return []; }
-  /** The side of the ladder in front of the hooks, and where the robot would hang on it. */
-  near() {
+  /** The side of the ladder in front of the hooks, and where the robot would hang on it. `wide` lets the winch catch a robot that is a little off square. */
+  near(wide = false) {
     const r = this.r, [x, y] = r.pos, side = sideYaw[this.m.at] * D, yaw = r.yaw + side, e = Math.abs(edgeOf(r.cfg, this.m.at)[this.m.at === 'left' || this.m.at === 'right' ? 1 : 0]);
-    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = sx * Math.SQRT1_2, ny = sy * Math.SQRT1_2, face = nx * x + ny * y - POST * Math.SQRT1_2 - RUNG_T, across = -ny * x + nx * y, turn = Math.cos(yaw) * -nx + Math.sin(yaw) * -ny; if (turn > 0.94 && face - e > -0.05 && face - e < 0.09 && Math.abs(across) < 0.26) { const to = e + POST * Math.SQRT1_2 + RUNG_T - 0.0005, c = Math.max(-0.2, Math.min(0.2, across)); return { x: nx * to - ny * c, y: ny * to + nx * c, yaw: Math.atan2(-ny, -nx) - side }; } } return null;
+    const turn0 = wide ? 0.86 : 0.94, back = wide ? 0.09 : 0.05, ahead = wide ? 0.2 : 0.09, across0 = wide ? 0.34 : 0.26, most = wide ? 0.26 : 0.2;
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = sx * Math.SQRT1_2, ny = sy * Math.SQRT1_2, face = nx * x + ny * y - POST * Math.SQRT1_2 - RUNG_T, across = -ny * x + nx * y, turn = Math.cos(yaw) * -nx + Math.sin(yaw) * -ny; if (turn > turn0 && face - e > -back && face - e < ahead && Math.abs(across) < across0) { const to = e + POST * Math.SQRT1_2 + RUNG_T - 0.0005, c = Math.max(-most, Math.min(most, across)); return { x: nx * to - ny * c, y: ny * to + nx * c, yaw: Math.atan2(-ny, -nx) - side }; } } return null;
   }
   act(a: MechAct, v: number) { if (a === 'grip') this.go(v ? this.most : 0); }
-  go(level: number) { if (level && !this.at) { const n = this.near(); if (!n || this.r.tipped) return; const [x, y, z] = this.r.pos; this.pull = n; this.at = { x, y, z, yaw: this.r.yaw }; this.pause = 0.25; this.v = 0; this.rung = 0; } this.goal = Math.min(level, this.most); }
-  drive(_d: unknown, hit: (k: never) => boolean) { if (hit(this.m.keys.a as never)) this.go(Math.min(this.most, this.level + 1)); if (hit(this.m.keys.b as never)) this.go(0); }
-  stop() { if (this.at && this.goal > this.level) this.goal = this.level || 1; }
+  go(level: number) { if (level && !this.at) { const n = this.near(true); if (!n || this.r.tipped) return; const [x, y, z] = this.r.pos; this.pull = n; this.at = { x, y, z, yaw: this.r.yaw }; this.pause = 0.25; this.v = 0; this.rung = 0; } this.goal = Math.max(0, Math.min(level, this.most)); this.stopped = false; }
+  drive(down: (k: never) => boolean, hit: (k: never) => boolean) {
+    const upKey = this.m.keys.a as never, downKey = this.m.keys.b as never;
+    if (hit(upKey)) { this.held = 0; this.carrying = false; this.stopped = false; this.go(Math.min(this.most, this.level + 1)); }
+    if (hit(downKey)) { this.held = 0; this.carrying = false; this.stopped = false; this.go(0); }
+    // Already holding UP while driving up to the ladder: catch it on arrival.
+    if (down(upKey) && !this.at && !this.goal) { this.go(Math.min(this.most, this.level + 1)); if (this.at) { this.held = 0; this.carrying = false; this.stopped = false; } }
+    if (down(upKey) && this.at && this.goal) {
+      this.held += 0.01;
+      if (this.held >= 0.3 && !this.carrying) { this.carrying = true; this.stopped = false; this.goal = this.most; }
+    } else if (this.carrying) {
+      this.carrying = false; this.held = 0;
+      if (this.at && this.level < this.goal) this.stopped = true;
+    } else if (!down(upKey)) this.held = 0;
+  }
+  stop() {
+    this.carrying = false; this.held = 0;
+    if (!this.at) return;
+    if (!this.goal) { this.goal = Math.max(1, this.level); this.stopped = true; } else if (this.goal > this.level) this.stopped = true;
+  }
   step(torque: Parameters<MechLive['step']>[0], qf: Float64Array) {
     const d = this.r.sim.data, q = d.qpos[this.j.q], v = d.qvel[this.j.v], h = this.at; let up = 0;
     if (h) {
       if (!this.w.hanging(this.r.index) && this.a) { this.at = null; this.a = 0; this.goal = 0; return; } this.a = 1; // it fell or was pulled off
-      const P = this.pull!, step = (from: number, to: number, by: number) => from + Math.max(-by, Math.min(by, to - from)); h.x = step(h.x, P.x, 0.0002); h.y = step(h.y, P.y, 0.0002); h.yaw += step(0, Math.atan2(Math.sin(P.yaw - h.yaw), Math.cos(P.yaw - h.yaw)), 0.0008);
-      const m = this.m, kg = this.r.cfg.massKg, R = 0.0127, next = this.heights[Math.min(this.goal, this.rung + 1)], wants = !this.goal || this.rung < this.goal, pulls = this.simple ? 20 * kg : this.pto ? this.wheels(torque, h.z / R, this.v / R, wants && this.pause <= 0) / R : m.motors.length ? torque(m.motors, m.ratio, m.ratio, h.z / R, this.v / R) / R : 0, f = pulls * 0.7;
+      const P = this.pull!, step = (from: number, to: number, by: number) => from + Math.max(-by, Math.min(by, to - from)); h.x = step(h.x, P.x, 0.0003); h.y = step(h.y, P.y, 0.0003); h.yaw += step(0, Math.atan2(Math.sin(P.yaw - h.yaw), Math.cos(P.yaw - h.yaw)), 0.0012);
+      const m = this.m, kg = this.r.cfg.massKg, R = 0.0127, next = this.heights[Math.min(this.goal, this.rung + 1)], square = Math.hypot(P.x - h.x, P.y - h.y) < 0.035 && Math.abs(Math.atan2(Math.sin(P.yaw - h.yaw), Math.cos(P.yaw - h.yaw))) < 0.06, wants = !this.goal || (this.rung < this.goal && !this.stopped && (this.rung > 0 || square)), pulls = this.simple ? 20 * kg : this.pto ? this.wheels(torque, h.z / R, this.v / R, wants && this.pause <= 0) / R : m.motors.length ? torque(m.motors, m.ratio, m.ratio, h.z / R, this.v / R) / R : 0, f = pulls * 0.7;
       if (this.pause > 0) { this.pause -= 0.001; this.v = 0; up = 0.33; this.power(0); }
       else if (!this.goal) { this.power(0); h.z -= 0.00035; this.rung = this.level; if (h.z <= 0.0005) { this.w.hang(this.r.index, null); this.at = null; this.a = 0; return; } }
       else if (wants) { this.power(12000); this.v = Math.max(0, Math.min(this.simple ? 0.12 : 0.6, this.v + ((f - kg * 9.81) / kg) * 0.001)); h.z = Math.min(next, h.z + this.v * 0.001); if (h.z >= next - 1e-4 && ++this.rung < this.goal) this.pause = this.pto ? STROKE : REGRIP; }
@@ -207,7 +231,7 @@ export class ClimbLive implements MechLive {
   private on = -1; private power(mv: number) { if (mv === this.on) return; this.on = mv; if (!this.simple) for (const d of this.m.motors) this.r.command(d.port, mv ? 'voltage' : 'hold', mv); }
 }
 const climb: MechPlugin = {
-  ...base, games: only, name: 'Climbing hooks', about: 'Drive up to a side of the ladder. Hooks and a winch pull the robot up, one level after the other. With a piston instead of motors, the drive motors turn the winch.', power: ['motor', 'piston'], holds: false, does: ['Climb one level', 'Let down'], out: 0, up: 8, ratio: 1,
+  ...base, games: only, name: 'Climbing hooks', about: 'Drive up to a side of the ladder. Hooks and a winch pull the robot up, one level after the other. Tap up to climb one level, hold up to climb to the top, and let go to hold your height. Down lets the robot down. With a piston instead of motors, the drive motors turn the winch.', power: ['motor', 'piston'], holds: false, does: ['Tap for one level, hold to climb', 'Let down'], out: 0, up: 8, ratio: 1,
   fields: [F('level', 'Highest level', '', 1, 3, 1, 2)], acts: ['grip'], names: { grip: ['Climb', 'Come down', 'Climb'] }, say: (m, _a, v) => (v ? `Climb to level ${Math.round(m.set.level ?? 2)}` : 'Come down from the ladder'), kg: m => 0.6 + m.motors.length * 0.16, com: () => [-0.05, 0, 0.14], live: k => new ClimbLive(k),
   build(k) { for (const y of [-0.14, 0.14]) k.fix(box(-0.03, y, 0.2, 0.0254, 0.0127, 0.34)); k.body('hook', [-0.016, 0, 0.37], 0.12, [...[-0.14, 0.14].flatMap(y => [box(0, y, -0.12, 0.0127, 0.0127, 0.26), box(0.014, y, 0.008, 0.04, 0.0127, 0.0064, { look: 'steel' }), box(0.031, y, -0.006, 0.0064, 0.0127, 0.03, { look: 'steel' })]), box(0, 0, -0.2, 0.0127, 0.28, 0.0127)], { type: 'slide', axis: [0, 0, 1], lo: 0, hi: 0.35, damping: 4, armature: 0.02 }); },
 };

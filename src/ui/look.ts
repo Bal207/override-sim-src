@@ -31,7 +31,9 @@ export class Pace {
 // ---------- surfaces ----------
 export type Kind = 'plastic' | 'rubber' | 'metal' | 'foam' | 'wall' | 'tape' | 'clear';
 /** size of the grain pattern in metres, how much it tilts the surface, how much it changes the shine */
-const GRAIN: Record<Kind, [number, number, number]> = { plastic: [0.03, 0.03, 0.1], rubber: [0.022, 0.16, 0.1], metal: [0.03, 0.05, 0.07], foam: [0.05, 0.5, 0], wall: [0.04, 0.035, 0.1], tape: [0.03, 0.06, 0.1], clear: [0, 0, 0] };
+const GRAIN: Record<Kind, [number, number, number]> = { plastic: [0.03, 0.042, 0.1], rubber: [0.022, 0.19, 0.1], metal: [0.03, 0.065, 0.07], foam: [0.045, 0.55, 0.08], wall: [0.04, 0.05, 0.1], tape: [0.03, 0.07, 0.1], clear: [0, 0, 0] };
+/** How much the broad grain changes colour, adds dust and smudges the shine: colour mottle, broad colour drift, dust, roughness patches. */
+const WEATHER: Record<Kind, [number, number, number, number]> = { plastic: [0.05, 0.08, 0.03, 0.08], rubber: [0.06, 0.07, 0.02, 0.1], metal: [0.06, 0.09, 0.02, 0.08], foam: [0.04, 0.06, 0, 0.05], wall: [0.05, 0.09, 0.04, 0.1], tape: [0.02, 0.02, 0, 0.02], clear: [0, 0, 0, 0] };
 let grainMap: THREE.DataTexture | null = null;
 /** Red and green: slope of a fine bumpy surface. Blue: patches of more and less shine. Repeats without a seam. */
 function grain() {
@@ -48,7 +50,7 @@ export interface Ground { map: { value: THREE.Texture | null }; on: { value: num
 /** Gives a material its fine surface. Safe to call twice. `ground` lets things lying flat take the shade under what stands on them. */
 export function dress<M extends THREE.Material>(m: M, kind?: Kind, ground?: Ground): M {
   if (!(m instanceof THREE.MeshStandardMaterial) || m.userData.kind) return m;
-  const k: Kind = kind ?? (m.transparent && !m.map ? 'clear' : m.polygonOffset ? 'tape' : m.metalness > 0.5 ? 'metal' : m.roughness > 0.74 ? 'rubber' : 'plastic'); m.userData.kind = k; const [size, tilt, shine] = GRAIN[k], flat = !!ground && (k === 'foam' || k === 'tape');
+  const k: Kind = kind ?? (m.transparent && !m.map ? 'clear' : m.polygonOffset ? 'tape' : m.metalness > 0.5 ? 'metal' : m.roughness > 0.74 ? 'rubber' : 'plastic'); m.userData.kind = k; const [size, tilt, shine] = GRAIN[k], [mottle, broad, dust, smudge] = WEATHER[k], flat = !!ground && (k === 'foam' || k === 'tape');
   if (k === 'clear') { m.envMapIntensity = 1.6; m.roughness = Math.min(m.roughness, 0.1); return m; }
   m.customProgramCacheKey = () => `look${flat ? '-flat' : ''}${k === 'foam' ? '-foam' : ''}`;
   m.onBeforeCompile = s => {
@@ -70,8 +72,12 @@ export function dress<M extends THREE.Material>(m: M, kind?: Kind, ground?: Grou
           vec3 a = abs( vLookN ), q = vLookP * uFine.x, X = normalize( vLookX ), Y = normalize( vLookY ), Z = cross( X, Y ), T = X, B = Y; vec2 uv = q.xy, gx = dpx.xy, gy = dpy.xy;
           if ( a.x > a.y && a.x > a.z ) { uv = q.yz; gx = dpx.yz; gy = dpy.yz; T = Y; B = Z; } else if ( a.y > a.z ) { uv = q.xz; gx = dpx.xz; gy = dpy.xz; B = Z; }
           vec3 g = textureGrad( uGrain, uv, gx, gy ).xyz - 0.5;
-          normal = normalize( normal - ( T * g.x + B * g.y ) * uFine.y * 2.0 ); roughnessFactor = clamp( roughnessFactor + g.z * uFine.z * 2.0, 0.05, 1.0 );
-          ${k === 'foam' ? 'vec2 tile = floor( vLookW.xy / 0.6096 ); diffuseColor.rgb *= 1.0 + ( g.x + g.y ) * 0.35 + ( fract( sin( dot( tile, vec2( 12.99, 78.23 ) ) ) * 43758.5 ) - 0.5 ) * 0.05;' : ''}
+          vec3 b = textureGrad( uGrain, uv * 0.37 + vec2( 0.13, 0.41 ), gx * 0.37, gy * 0.37 ).xyz - 0.5;
+          normal = normalize( normal - ( T * g.x + B * g.y ) * uFine.y * 2.0 );
+          roughnessFactor = clamp( roughnessFactor + g.z * uFine.z * 2.0 + b.z * ${smudge.toFixed(2)}, 0.05, 1.0 );
+          diffuseColor.rgb *= 1.0 + g.z * ${mottle.toFixed(2)} + b.z * ${broad.toFixed(2)} + b.x * ${dust.toFixed(2)};
+          ${k === 'wall' ? 'diffuseColor.rgb *= 1.0 - ( 1.0 - smoothstep( 0.0, 0.5, vLookW.z ) ) * ( 0.07 + max( 0.0, b.y ) * 0.10 );' : ''}
+          ${k === 'foam' ? 'vec2 tile = floor( vLookW.xy / 0.6096 ); diffuseColor.rgb *= 1.0 + ( g.x + g.y ) * 0.22 + ( fract( sin( dot( tile, vec2( 12.99, 78.23 ) ) ) * 43758.5 ) - 0.5 ) * 0.05;' : ''}
         }
       }`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -79,11 +85,11 @@ export function dress<M extends THREE.Material>(m: M, kind?: Kind, ground?: Grou
         ${flat ? `float open = 1.0;
         if ( uShadeOn > 0.5 ) {
           vec2 uv = vec2( - vLookW.x, vLookW.y ) / ( uHalf * 2.0 ) + 0.5; /* seen from below, x runs the other way */ float s = 0.0;
-          s += textureLod( uShade, uv, 2.0 ).r * 0.3 + textureLod( uShade, uv, 3.3 ).r * 0.4 + textureLod( uShade, uv, 4.6 ).r * 0.5;
+          s += textureLod( uShade, uv, 2.0 ).r * 0.3 + textureLod( uShade, uv, 3.3 ).r * 0.4 + textureLod( uShade, uv, 4.6 ).r * 0.5; s *= 1.15;
           vec2 e = uHalf - abs( vLookW.xy ); float w = 0.32 * ( exp( - max( e.x, 0.0 ) / 0.07 ) + exp( - max( e.y, 0.0 ) / 0.07 ) );
-          open = mix( ( 1.0 - min( 0.85, s ) ) * ( 1.0 - min( 0.5, w ) ), 1.0, smoothstep( 0.004, 0.02, vLookW.z ) ); /* not for stickers up on the wall */
+          open = mix( ( 1.0 - min( 0.9, s ) ) * ( 1.0 - min( 0.55, w ) ), 1.0, smoothstep( 0.004, 0.02, vLookW.z ) ); /* not for stickers up on the wall */
         }
-        reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open; reflectedLight.directDiffuse *= mix( 1.0, open, 0.45 );` : `float open = 1.0 - 0.4 * exp( - max( vLookW.z, 0.0 ) / 0.022 );
+        reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open; reflectedLight.directDiffuse *= mix( 1.0, open, 0.55 );` : `float open = 1.0 - 0.45 * exp( - max( vLookW.z, 0.0 ) / 0.026 );
         reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open;`}
       }`);
   };
@@ -93,18 +99,24 @@ export function dress<M extends THREE.Material>(m: M, kind?: Kind, ground?: Grou
 export const dressAll = (o: THREE.Object3D, ground?: Ground) => o.traverse(x => { if (x instanceof THREE.Mesh) for (const m of [x.material].flat()) dress(m, undefined, ground); });
 
 // ---------- light ----------
-/** A sports hall for reflections: grey walls, rows of lamps in the ceiling, a brighter wall on one side. z is up. Neutral, so colours stay true. */
+/** A sports hall for reflections: grey walls, rows of warm and cool lamps, windows on one side and dark stands on the other. z is up. Neutral, so colours stay true. */
 export function hall(r: THREE.WebGLRenderer): THREE.Texture {
   const s = new THREE.Scene(), all: THREE.Mesh[] = [], put = (w: number, d: number, h: number, x: number, y: number, z: number, v: number | number[], side: THREE.Side = THREE.FrontSide) => { const l = [v].flat(), c = l.length === 3 ? new THREE.Color(l[0], l[1], l[2]) : new THREE.Color(l[0], l[0], l[0]), o = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), new THREE.MeshBasicMaterial({ color: c, side })); o.position.set(x, y, z); s.add(o); all.push(o); };
-  put(20, 20, 9, 0, 0, 3.4, 1.05, THREE.BackSide); put(20, 20, 0.1, 0, 0, -1, 0.3); put(20, 20, 0.1, 0, 0, 7.8, 0.5);
-  for (const x of [-6, -2, 2, 6]) for (const y of [-5, 0, 5]) put(0.7, 3.2, 0.1, x, y, 7.6, 12); // lamps
-  put(0.1, 15, 3.2, -9.8, 0, 4, [2.5, 2.6, 2.75]); put(15, 0.1, 2, 0, 9.8, 4.6, 1.5); put(0.1, 14, 2.6, 9.8, 0, 0.6, 0.1); put(14, 0.1, 2.4, 0, -9.8, 0.4, 0.12); // windows, and dark stands that give metal something to reflect
+  put(24, 24, 10, 0, 0, 3.6, 0.72, THREE.BackSide); put(24, 24, 0.1, 0, 0, -1.3, 0.16); put(24, 24, 0.1, 0, 0, 8.7, 0.28);
+  for (const y of [-7.2, -3.6, 0, 3.6, 7.2]) put(15, 0.26, 0.06, 0, y, 8.35, [7.5, 7.2, 6.8]); // long ceiling strips
+  for (const x of [-7.5, -2.5, 2.5, 7.5]) for (const y of [-5, 0, 5]) put(1.4, 0.5, 0.08, x, y, 8.3, [9.5, 9.1, 8.4]); // high-bay panels, a little warm
+  for (const y of [-6, -2, 2, 6]) put(0.08, 3.1, 2.6, -11.8, y, 4.3, [3.2, 3.5, 3.9]); // tall cool windows
+  put(0.08, 14, 2.1, 11.8, 0, 5.1, [1.6, 1.45, 1.25]); // warm wall on the other side
+  for (let i = 0; i < 5; i++) put(18, 0.45, 0.35 + i * 0.22, 0, 9.6 + i * 0.55, 0.2 + i * 0.22, [0.055 + i * 0.012, 0.06 + i * 0.012, 0.065 + i * 0.012]); // dark stands
+  for (let i = 0; i < 4; i++) put(18, 0.45, 0.3 + i * 0.18, 0, -9.8 - i * 0.5, 0.2 + i * 0.18, [0.08 + i * 0.01, 0.082 + i * 0.01, 0.085 + i * 0.01]);
+  for (const x of [-5, 0, 5]) put(0.12, 5.5, 2.2, x, 11.7, 4.6, [0.32, 0.35, 0.38]); // far wall panels
+  put(16, 0.1, 1.1, 0, 11.7, 1.8, 0.42); put(16, 0.1, 0.07, 0, 11.7, 3.2, 1.6); // wall bands catch metal edges
   const pm = new THREE.PMREMGenerator(r), t = pm.fromScene(s, 0.02, 0.1, 40).texture; pm.dispose(); for (const o of all) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } return t;
 }
 /** Draws how close everything stands to the floor, seen from below. The floor reads it, softened, as the shade in the gap under things. */
 export class Shade {
   readonly ground: Ground; private to = new THREE.WebGLRenderTarget(1024, 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); private cam: THREE.OrthographicCamera; private black = new THREE.Color(0); private old = new THREE.Color();
-  private mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float vZ; void main() { vec4 p = vec4( position, 1.0 );\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n p = modelMatrix * p; vZ = p.z; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: 'varying float vZ; void main() { float k = clamp( 1.0 - vZ / 0.13, 0.0, 1.0 ); gl_FragColor = vec4( vec3( k * k ), 1.0 ); }' });
+  private mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float vZ; void main() { vec4 p = vec4( position, 1.0 );\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n p = modelMatrix * p; vZ = p.z; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: 'varying float vZ; void main() { float k = clamp( 1.0 - vZ / 0.16, 0.0, 1.0 ); k = k * k * ( 3.0 - 2.0 * k ); gl_FragColor = vec4( vec3( k ), 1.0 ); }' });
   constructor(half: number) { this.ground = { map: { value: this.to.texture }, on: { value: 1 }, half: { value: half } }; const c = (this.cam = new THREE.OrthographicCamera(-half, half, half, -half, 0, 0.2)); c.position.z = -0.01; c.up.set(0, 1, 0); c.lookAt(0, 0, 1); c.layers.set(SHADE_LAYER); c.updateMatrixWorld(); }
   draw(r: THREE.WebGLRenderer, s: THREE.Scene) {
     const bg = s.background, fog = s.fog, a = r.getClearAlpha(), over = s.overrideMaterial, auto = r.shadowMap.autoUpdate, due = r.shadowMap.needsUpdate, tone = r.toneMapping; r.getClearColor(this.old); s.background = null; s.fog = null; s.overrideMaterial = this.mat; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.toneMapping = THREE.NoToneMapping; r.setClearColor(this.black, 1); r.setRenderTarget(this.to); r.clear(); r.render(s, this.cam);

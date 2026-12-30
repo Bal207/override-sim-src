@@ -9359,6 +9359,27 @@
      }
     }
    ]
+  },
+  {
+   "name": "Auto climb",
+   "game": "highstakes",
+   "start": {
+    "x": -61,
+    "y": 24,
+    "heading": 270
+   },
+   "steps": [
+    {
+     "t": "game",
+     "act": "highstakes:ladder",
+     "set": {
+      "side": "own-near",
+      "level": 3,
+      "speed": 100
+     },
+     "note": "Straight to the ladder: level 3 before autonomous ends"
+    }
+   ]
   }
  ]
 }

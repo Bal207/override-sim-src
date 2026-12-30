@@ -5,6 +5,10 @@ const g = (act: string, set: Record<string, number | string>, note?: string): St
 const goal = (x: number, y: number, note?: string, speed = 80) => g('goal', { x, y, speed }, note), ring = (x: number, y: number, note?: string, n = 1, speed = 90) => g('ring', { x, y, n, speed }, note), drop = (inches: number, note?: string) => g('drop', { inches }, note), corner = (side: string, note?: string, speed = 100) => g('corner', { side, speed }, note), ladder = (side: string, level: number, note?: string, speed = 90) => g('ladder', { side, level, speed }, note), stake = (which: string, note?: string, speed = 90) => g('stake', { stake: which, speed }, note);
 const hooks = (v: number): Step => ({ t: 'mech', id: 1, act: 'run', v });
 
+/** Fifteen seconds of autonomous: straight to the ladder and up to the top with time to spare. For a robot that climbs to level 3. */
+export const AUTO_CLIMB: Routine = { name: 'Auto climb', game: 'highstakes', start: { x: -61, y: 24, heading: 270 }, steps: [
+  ladder('own-near', 3, 'Straight to the ladder: level 3 before autonomous ends', 100),
+] };
 /** Alone: three own rings on two goals of its own side, off the line, ends at the ladder. */
 export const WIN_POINT: Routine = { name: 'Solo win point', game: 'highstakes', start: { x: -61, y: 24, heading: 270 }, steps: [
   goal(-23, 23.5, 'First goal, for the preload'), hooks(100), drop(4), ring(-47.1, 0, 'Blue lies below red here. The hooks throw blue out', 2), goal(-23, -23.5, 'Second goal'), ring(-23.6, -47.1, 'Third ring'), ladder('own-near', 0, 'Touches the ladder until the end'),
@@ -25,4 +29,4 @@ export const SKILLS: Routine = { name: 'Skills run', game: 'highstakes', start: 
 export const SKILLS_STAKES: Routine = { name: 'Skills run with wall stakes', game: 'highstakes', start: { x: -61, y: 24, heading: 270 }, steps: [
   ...SKILLS.steps.slice(0, -1), ring(0, 58.9), stake('far', 'The other neutral stake'), ladder('other-far', 1),
 ] };
-export const HS_ROUTINES: Routine[] = [WIN_POINT, GOAL_RUSH, SKILLS_STAKES, SKILLS];
+export const HS_ROUTINES: Routine[] = [WIN_POINT, GOAL_RUSH, SKILLS_STAKES, SKILLS, AUTO_CLIMB];

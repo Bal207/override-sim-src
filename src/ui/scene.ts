@@ -27,17 +27,66 @@ const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new
 
 /** The wall is square, but in the CAD export the faces around its holes are a few degrees off, which shows as stars in the light. */
 function square(g: THREE.BufferGeometry) { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { const v = [n.getX(i), n.getY(i), n.getZ(i)], k = v.findIndex(x => Math.abs(x) > 0.88); if (k >= 0) n.setXYZ(i, ...([0, 1, 2].map(j => (j === k ? Math.sign(v[k]) : 0)) as [number, number, number])); } }
-export function tileTexture() {
-  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!;
-  g.fillStyle = '#8e9294'; g.fillRect(0, 0, S, S);
-  const d = g.getImageData(0, 0, S, S); let s = 7; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const n = (s / 2147483647 - 0.5) * 16; for (let k = 0; k < 3; k++) d.data[i + k] += n; } g.putImageData(d, 0, 0);
-  g.strokeStyle = '#74787a'; g.lineWidth = 3.5; // interlocking edge teeth along each tile border
-  const n = 22, w = S / n, h = w * 0.45;
-  g.beginPath();
-  for (const off of [0, S]) for (let i = 0; i < n; i++) { const a = i * w, d = i % 2 ? h : -h; // step in or out, then along
-    g.moveTo(a, off - h); g.lineTo(a, off + h); g.moveTo(a, off + d); g.lineTo(a + w, off + d); g.moveTo(off - h, a); g.lineTo(off + h, a); g.moveTo(off + d, a); g.lineTo(off + d, a + w); }
-  g.stroke();
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+// ---------- foam floor mats ----------
+/** Each texture holds two by two mats, so the four mats of the field are not copies of one picture. */
+const TILE_N = 1024, TILE_S = TILE_N / 2;
+const hash2 = (x: number, y: number, c: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(c, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function valueNoise(x: number, y: number, cells: number, seed: number) { const u = (x * cells) / TILE_N, v = (y * cells) / TILE_N, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, s = (t: number) => t * t * (3 - 2 * t), A = s(a), B = s(b), at = (p: number, q: number) => hash2(((p % cells) + cells) % cells, ((q % cells) + cells) % cells, seed); return (at(i, j) * (1 - A) + at(i + 1, j) * A) * (1 - B) + (at(i, j + 1) * (1 - A) + at(i + 1, j + 1) * A) * B; }
+const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+interface TilePictures { color: HTMLCanvasElement; height: HTMLCanvasElement; rough: HTMLCanvasElement }
+let tileCache: TilePictures | null = null;
+/** Albedo, height and roughness pictures of worn EVA foam mats: colour speckle, moulded teeth, soft scuffs and dirt in the seams. */
+function tileMaps(): TilePictures {
+  if (tileCache) return tileCache; const canvas = () => { const c = document.createElement('canvas'); c.width = c.height = TILE_N; return c; }, color = canvas(), height = canvas(), rough = canvas(), gc = color.getContext('2d')!, hc = height.getContext('2d')!, rc = rough.getContext('2d')!;
+  const ic = gc.createImageData(TILE_N, TILE_N), ih = hc.createImageData(TILE_N, TILE_N), ir = rc.createImageData(TILE_N, TILE_N);
+  for (let y = 0; y < TILE_N; y++) for (let x = 0; x < TILE_N; x++) {
+    const i = (y * TILE_N + x) * 4, tx = (x / TILE_S) | 0, ty = (y / TILE_S) | 0, fine = hash2(x, y, 1) * 2 - 1, grain = valueNoise(x, y, 96, 2) * 2 - 1, mott = valueNoise(x, y, 16, 3) * 2 - 1, broad = valueNoise(x, y, 4, 4) * 2 - 1, tile = hash2(tx, ty, 5) * 2 - 1;
+    const tone = 1 + tile * 0.03 + mott * 0.018 + broad * 0.012 + fine * 0.022 + grain * 0.012;
+    ic.data[i] = byte(148 * tone); ic.data[i + 1] = byte(153 * tone); ic.data[i + 2] = byte(156 * tone + broad * 1.2); ic.data[i + 3] = 255;
+    const hv = byte(205 + fine * 7 + grain * 8 + mott * 5 + broad * 3 + tile * 2); ih.data[i] = ih.data[i + 1] = ih.data[i + 2] = hv; ih.data[i + 3] = 255;
+    const rv = byte(229 - tile * 4 - mott * 6 - broad * 5 + fine * 4 + grain * 3); ir.data[i] = ir.data[i + 1] = ir.data[i + 2] = rv; ir.data[i + 3] = 255;
+  }
+  gc.putImageData(ic, 0, 0); hc.putImageData(ih, 0, 0); rc.putImageData(ir, 0, 0);
+  const seam = (ctx: CanvasRenderingContext2D, horizontal: boolean, s: number) => { const n = 16, w = TILE_S / n, h = w * 0.32; ctx.beginPath(); for (let x0 = 0; x0 < TILE_N; x0 += TILE_S) for (let i = 0; i < n; i++) { const a = x0 + i * w, d = i % 2 ? h : -h; if (horizontal) { ctx.moveTo(a, s - h); ctx.lineTo(a, s + h); ctx.moveTo(a, s + d); ctx.lineTo(a + w, s + d); } else { ctx.moveTo(s - h, a); ctx.lineTo(s + h, a); ctx.moveTo(s + d, a); ctx.lineTo(s + d, a + w); } } ctx.stroke(); };
+  const pass = (ctx: CanvasRenderingContext2D, horizontal: boolean, stroke: string, width: number, dx = 0, dy = 0, blur = 0, shadow = 'transparent') => { for (const s of [0, TILE_S, TILE_N]) { ctx.save(); ctx.translate(dx, dy); ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.lineJoin = 'miter'; if (blur) { ctx.shadowColor = shadow; ctx.shadowBlur = blur; } seam(ctx, horizontal, s); ctx.restore(); } };
+  for (const horizontal of [true, false]) {
+    pass(gc, horizontal, 'rgba(255,255,255,.13)', 1.5, -1.1, -1.1); pass(gc, horizontal, 'rgba(52,60,64,.78)', 3.1, 0, 0, 4, 'rgba(10,14,16,.32)'); pass(gc, horizontal, 'rgba(34,40,43,.45)', 1.1, 0, 0);
+    pass(hc, horizontal, 'rgba(248,248,248,.7)', 1.3, -1.2, -1.2); pass(hc, horizontal, 'rgba(52,52,52,.65)', 5.2, 0, 0, 2, 'rgba(0,0,0,.25)'); pass(hc, horizontal, 'rgba(18,18,18,.8)', 2.1, 0, 0);
+    pass(rc, horizontal, 'rgba(248,248,248,.45)', 6.5, 0, 0, 2, 'rgba(0,0,0,.12)'); pass(rc, horizontal, 'rgba(232,232,232,.4)', 2.4, 0, 0);
+  }
+  let seed = 91; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 7; i++) { const x = rnd() * TILE_N, y = rnd() * TILE_N, r = 35 + rnd() * 80, g = gc.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(38,44,46,.07)'); g.addColorStop(1, 'rgba(38,44,46,0)'); gc.fillStyle = g; gc.beginPath(); gc.arc(x, y, r, 0, Math.PI * 2); gc.fill(); }
+  const marks = Array.from({ length: 18 }, () => ({ x: rnd() * TILE_N, y: rnd() * TILE_N, a: rnd() * Math.PI * 2, len: 22 + rnd() * 95, bend: (rnd() - 0.5) * 36, width: 0.8 + rnd() * 2.2, dark: rnd() < 0.35, light: rnd() < 0.22 }));
+  const scuff = (ctx: CanvasRenderingContext2D, style: string, k: number) => { ctx.save(); ctx.lineCap = 'round'; for (const m of marks) { ctx.strokeStyle = style === 'color' ? (m.light ? 'rgba(235,240,242,.085)' : m.dark ? 'rgba(30,36,38,.055)' : 'rgba(88,96,100,.05)') : style === 'height' ? 'rgba(150,150,150,.22)' : 'rgba(180,180,180,.28)'; ctx.lineWidth = m.width * k; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.quadraticCurveTo(m.x + Math.cos(m.a) * m.len * 0.5 - Math.sin(m.a) * m.bend, m.y + Math.sin(m.a) * m.len * 0.5 + Math.cos(m.a) * m.bend, m.x + Math.cos(m.a) * m.len, m.y + Math.sin(m.a) * m.len); ctx.stroke(); } ctx.restore(); };
+  scuff(gc, 'color', 1); scuff(hc, 'height', 1.3); scuff(rc, 'rough', 1.3);
+  return (tileCache = { color, height, rough });
+}
+function canvasTexture(c: HTMLCanvasElement, repeat: number, srgb: boolean) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+/** The colour of the mats, for callers that only want a flat map. */
+export function tileTexture(repeat = 1) { return canvasTexture(tileMaps().color, repeat, true); }
+/** Foam mats with a bump and roughness map, so light catches the interlocking seams and the worn spots. */
+export function tileMaterial(ground?: Parameters<typeof dress>[2], repeat = 1) {
+  const m = tileMaps();
+  return dress(new THREE.MeshStandardMaterial({ map: canvasTexture(m.color, repeat, true), bumpMap: canvasTexture(m.height, repeat, false), bumpScale: 0.011, roughnessMap: canvasTexture(m.rough, repeat, false), roughness: 1, metalness: 0, envMapIntensity: 0.55 }), 'foam', ground);
+}
+// ---------- the hall floor ----------
+let hallCache: { color: HTMLCanvasElement; height: HTMLCanvasElement } | null = null;
+function hallMaps() {
+  if (hallCache) return hallCache; const N = 512, color = document.createElement('canvas'), height = document.createElement('canvas'); color.width = color.height = height.width = height.height = N; const gc = color.getContext('2d')!, hc = height.getContext('2d')!, ic = gc.createImageData(N, N), ih = hc.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = (y * N + x) * 4, fx = x / N, fy = y / N, at = (cx: number, cy: number, s: number) => { const u = fx * cx, v = fy * cy, a = Math.floor(u), b = Math.floor(v), s1 = (t: number) => t * t * (3 - 2 * t), A = s1(u - a), B = s1(v - b), h = (p: number, q: number) => hash2(((p % cx) + cx) % cx, ((q % cy) + cy) % cy, s); return (h(a, b) * (1 - A) + h(a + 1, b) * A) * (1 - B) + (h(a, b + 1) * (1 - A) + h(a + 1, b + 1) * A) * B; };
+    const fine = hash2(x, y, 21) * 2 - 1, grain = at(64, 64, 22) * 2 - 1, mott = at(12, 12, 23) * 2 - 1, broad = at(3, 3, 24) * 2 - 1, tone = 1 + mott * 0.035 + broad * 0.03 + grain * 0.03 + fine * 0.025;
+    ic.data[i] = byte(185 * tone); ic.data[i + 1] = byte(187 * tone); ic.data[i + 2] = byte(188 * tone); ic.data[i + 3] = 255;
+    const hv = byte(200 + fine * 8 + grain * 8 + mott * 4); ih.data[i] = ih.data[i + 1] = ih.data[i + 2] = hv; ih.data[i + 3] = 255;
+  }
+  gc.putImageData(ic, 0, 0); hc.putImageData(ih, 0, 0);
+  for (const [ctx, stroke, width] of [[gc, 'rgba(78,84,87,.35)', 3], [hc, 'rgba(55,55,55,.7)', 5]] as const) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.beginPath(); for (const s of [0, N]) { ctx.moveTo(s, 0); ctx.lineTo(s, N); ctx.moveTo(0, s); ctx.lineTo(N, s); } ctx.stroke(); }
+  return (hallCache = { color, height });
+}
+/** The sports hall floor around the field: worn polished concrete with expansion joints. */
+export function hallMaterial() {
+  const m = hallMaps();
+  return dress(new THREE.MeshStandardMaterial({ map: canvasTexture(m.color, 15, true), bumpMap: canvasTexture(m.height, 15, false), bumpScale: 0.007, roughness: 0.82, metalness: 0, envMapIntensity: 0.5 }), 'plastic');
 }
 const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
 
@@ -104,20 +153,21 @@ export class FieldScene {
   loaded: Promise<void>;
   constructor(host: HTMLElement) {
     const r = (this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })); this.dom = r.domElement; host.append(this.dom);
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04;
     this.persp.up.set(0, 0, 1); this.ortho.up.set(0, 1, 0); this.ortho.position.set(0, 0, 8); this.ortho.lookAt(0, 0, 0);
     const s = this.scene; s.background = new THREE.Color('#d3d8da'); s.fog = this.fog;
     s.environment = hall(r); r.shadowMap.autoUpdate = false;
-    const sun = this.sun; sun.position.set(-1.6, -1.2, 5); sun.castShadow = true; sun.shadow.bias = -0.0003; sun.shadow.radius = 3;
-    Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 9 }); s.add(sun, new THREE.HemisphereLight('#fff', '#9aa0a3', 0.3));
+    const sun = this.sun; sun.position.set(-1.7, -1.3, 5.2); sun.castShadow = true; sun.shadow.bias = -0.0003; sun.shadow.radius = 4;
+    Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 9 });
+    const fill = new THREE.DirectionalLight('#b9d7ff', 0.34); fill.position.set(3.8, -2.4, 2.8); const rim = new THREE.DirectionalLight('#ffefd2', 0.42); rim.position.set(0.8, 4.2, 3.4);
+    s.add(sun, fill, rim, new THREE.HemisphereLight('#f5f9ff', '#737c80', 0.34));
     const hallway = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), this.hall); hallway.position.z = -0.017; hallway.receiveShadow = true;
-    const tex = tileTexture(); tex.repeat.set((HALF * 2) / 0.6096, (HALF * 2) / 0.6096); const o = 3 - HALF / 0.6096; tex.offset.set(o, o);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 0.03, HALF * 2 + 0.03), dress(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }), 'foam', this.shade.ground)); floor.receiveShadow = true; s.add(hallway, floor, this.live, this.effects.group); this.live.addEventListener('childadded', e => this.fresh(e.child));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 0.03, HALF * 2 + 0.03), tileMaterial(this.shade.ground, 2)); floor.receiveShadow = true; s.add(hallway, floor, this.live, this.effects.group); this.live.addEventListener('childadded', e => this.fresh(e.child));
     this.orbit = new OrbitControls(this.persp, this.dom); Object.assign(this.orbit, { enableDamping: true, maxPolarAngle: 1.52, minDistance: 0.3, maxDistance: 9, enabled: false });
     onQuality(() => this.restep()); this.restep(); this.loaded = this.load(); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(host); this.resize();
   }
   // ---------- picture quality ----------
-  private sun = new THREE.DirectionalLight('#fff', 1.7); private shade = new Shade(HALF + 0.02); private pace = new Pace(); private moved = true; private drawn = 0;
+  private sun = new THREE.DirectionalLight('#fff', 2.0); private shade = new Shade(HALF + 0.02); private pace = new Pace(); private moved = true; private drawn = 0;
   /** Something new in the scene: gives it its surface and its shade. */
   private fresh(o: THREE.Object3D) { dressAll(o, this.shade.ground); shades(o); this.moved = true; }
   private restep() { this.pace.reset(quality() === 'low' ? STEPS.length - 1 : quality() === 'high' ? 0 : this.start); this.step(); }
@@ -228,9 +278,9 @@ export class FieldScene {
   get ears() { if (this.view === 'plan') return { x: 0, y: 0, z: 2.2, rx: 1, ry: 0 }; const p = this.persp.position, e = this.persp.matrixWorld.elements; return { x: p.x, y: p.y, z: p.z, rx: e[0], ry: e[1] }; }
   /** Compass heading the free camera looks along. */
   get heading() { this.persp.getWorldDirection(this.f); return ((Math.atan2(this.f.x, this.f.y) * 180) / Math.PI + 360) % 360; }
-  private hall = std('#c4cacc', { roughness: 0.95 });
+  private hall = hallMaterial();
   /** The room around the field. The field itself is lit the same in both. */
-  theme(dark: boolean) { const c = dark ? '#15191c' : '#d3d8da'; (this.scene.background as THREE.Color).set(c); this.fog.color.set(c); this.hall.color.set(dark ? '#1b2023' : '#a9afb2'); this.scene.environmentIntensity = dark ? 0.66 : 0.72; }
+  theme(dark: boolean) { const c = dark ? '#15191c' : '#d3d8da'; (this.scene.background as THREE.Color).set(c); this.fog.color.set(c); this.hall.color.set(dark ? '#3d4448' : '#e1e5e7'); this.scene.environmentIntensity = dark ? 0.78 : 0.86; }
   resize() { const h = this.dom.parentElement!; const w = h.clientWidth, y = h.clientHeight; if (!w || !y || this.filmed) return; this.size(w, y); }
   private size(w: number, y: number, css = true) { this.r.setSize(w, y, css); this.persp.aspect = w / y; this.persp.updateProjectionMatrix(); const s = Math.max(1, y / w) * PLAN_HALF, k = w / y; this.ortho.left = -s * k; this.ortho.right = s * k; this.ortho.top = s; this.ortho.bottom = -s; this.ortho.updateProjectionMatrix(); }
   /** Pixels per metre in the plan view. */

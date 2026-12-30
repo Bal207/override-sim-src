@@ -10,7 +10,7 @@ import type { PushBoard } from './match.ts';
 import { barrier, loaderHulls, plastic, posts, type Hull } from './shape.ts';
 
 const RED = '#d0122c', BLUE = '#0086cf', hue = (c: BlockColor) => (c === 'R' ? RED : BLUE);
-const look = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o }), hull = (l: number[][]) => new ConvexGeometry(l.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+const look = (color: string, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.52, clearcoat: 0.2, clearcoatRoughness: 0.35, ...o }), hull = (l: number[][]) => new ConvexGeometry(l.map(p => new THREE.Vector3(p[0], p[1], p[2])));
 const CLEAR = new THREE.MeshPhysicalMaterial({ color: '#dfeaf0', transparent: true, opacity: 0.26, roughness: 0.08, metalness: 0, side: THREE.DoubleSide, depthWrite: false }), EDGE = new THREE.LineBasicMaterial({ color: '#8fa3ad', transparent: true, opacity: 0.7 });
 /** The block of the CAD, once it is there, and the blocks of the match that was set up before. */ let block: THREE.BufferGeometry | null = null, waiting: THREE.InstancedMesh | null = null;
 /** Clear plastic with thin lines along its edges, or it would hardly be seen. */
@@ -46,6 +46,6 @@ function strip(host: HTMLElement, s: { play?: { board: unknown } }) {
 }
 export const PUSH_BACK_UI: GameUi = {
   id: 'pushback', field, strip, stripName: 'Blocks in each goal and loader', clearFloor: 'Clear floor: no goals or blocks', steps: 'Click the field to add a point after the chosen step. Click a block to drive up to it.', noun: p => (p.color === 'R' ? 'red block' : 'blue block'),
-  setup(t) { const l = t.pieces('block'); waiting = l.length ? t.many(block?.clone() ?? hull(BLOCK_POINTS), look('#ffffff', { roughness: 0.42 }), l.map(b => b.body), l.map(b => hue(b.color as BlockColor))) : null; },
+  setup(t) { const l = t.pieces('block'); waiting = l.length ? t.many(block?.clone() ?? hull(BLOCK_POINTS), look('#ffffff', { roughness: 0.38, clearcoat: 0.34, clearcoatRoughness: 0.28 }), l.map(b => b.body), l.map(b => hue(b.color as BlockColor))) : null; },
   loads(side, s, ask) { if ((s?.play?.board as PushBoard | undefined)?.skills) return [h('p', {}, 'There are no match loads in skills (RSC3).')]; const n = s?.play?.stock[side]?.block ?? 0; return [h('p', {}, `Left for ${side}: ${n} block${n === 1 ? '' : 's'}. One fits when nothing is in the orange part of the loader.`), h('div', { class: 'btns two' }, ['far', 'near'].map((w, at) => h('button', { class: 'act', disabled: !n, onclick: () => ask({ at }) }, `Load ${w} loader`)))]; },
 };

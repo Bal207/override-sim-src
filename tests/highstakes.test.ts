@@ -10,7 +10,7 @@ import { CORNERS, FIXED, FOOT, POST, POSTS, RUNG_T, layout, type Ring } from '..
 import { ARM_GAP, BACK_GAP, partsOf } from '../src/games/highstakes/mechs.ts';
 import type { HighBoard, HighMatch } from '../src/games/highstakes/match.ts';
 import { ALL_ROUND, HOOKS_ONLY, LADY_BROWN } from '../src/games/highstakes/robots.ts';
-import { GOAL_RUSH, SKILLS, SKILLS_STAKES, WIN_POINT } from '../src/games/highstakes/routines.ts';
+import { AUTO_CLIMB, GOAL_RUSH, SKILLS, SKILLS_STAKES, WIN_POINT } from '../src/games/highstakes/routines.ts';
 import { autonBonus, score, skillsScore, winPoint, type ScoreIn, type StakeIn } from '../src/games/highstakes/scoring.ts';
 import { mechKeys, mechsOf } from '../src/core/mechs.ts';
 import { duties } from '../src/ui/controls.ts';
@@ -96,6 +96,24 @@ describe('the buttons of a V5 controller', () => {
   it('hangs on the lowest rung with UP and comes down with DOWN', () => {
     const d = (POST * Math.SQRT1_2) / IN + RUNG_T / IN + 7.25 + 0.5, { m } = clear([['red', [-d * Math.SQRT1_2, -d * Math.SQRT1_2, 45]]], false, LADY_BROWN); press(BTN.UP); run(1.5); expect(m.totals(false).red).toBe(3); press(BTN.UP); run(1); expect(m.level(s!.sim.robots[0])).toBe(1); press(BTN.DOWN); run(1); expect(m.totals(false).red).toBe(0); expect(rules(m)).toEqual([]);
   });
+  it('holds UP to climb to the top, and holds its height when UP is let go', () => {
+    const d = (POST * Math.SQRT1_2) / IN + RUNG_T / IN + 7.25 + 1, { m } = clear([['red', [-d * Math.SQRT1_2, -d * Math.SQRT1_2, 45]]]); const r = s!.sim.robots[0], h = partsOf(r).climb!;
+    expect(run(12, 0, BTN.UP, 0, () => h.level >= 3)).toBe(true); run(0.05); expect(h.word).toBe('hanging at level 3'); expect(m.level(r)).toBe(3); expect(m.totals(false).red).toBe(12);
+    press(BTN.UP); run(1); expect(m.level(r)).toBe(3); press(BTN.DOWN); expect(run(6, 0, 0, 0, () => m.level(r) === 0)).toBe(true); expect(m.totals(false).red).toBe(0); expect(rules(m)).toEqual([]);
+  });
+  it('stops climbing when UP is let go, and carries on when it is tapped again', () => {
+    const d = (POST * Math.SQRT1_2) / IN + RUNG_T / IN + 7.25 + 1, { m } = clear([['red', [-d * Math.SQRT1_2, -d * Math.SQRT1_2, 45]]]); const r = s!.sim.robots[0], h = partsOf(r).climb!;
+    expect(run(5, 0, BTN.UP, 0, () => h.level >= 1)).toBe(true); run(0.05); expect(h.word).toBe('holding at level 1'); run(4); expect(h.level).toBe(1); expect(h.word).toBe('holding at level 1');
+    press(BTN.UP); expect(run(8, 0, 0, 0, () => h.level >= 2)).toBe(true); run(0.05); expect(h.level).toBe(2); expect(rules(m)).toEqual([]);
+  });
+  it('catches the ladder a little off square and pulls itself in', () => {
+    const d = (POST * Math.SQRT1_2) / IN + RUNG_T / IN + 7.25 + 4, off = 0.28, { m } = clear([['red', [-d * Math.SQRT1_2 + off * Math.SQRT1_2, -d * Math.SQRT1_2 - off * Math.SQRT1_2, 70]]]); const r = s!.sim.robots[0], h = partsOf(r).climb!;
+    expect(h.near()).toBe(null); expect(h.near(true)).not.toBe(null); press(BTN.UP); expect(run(4, 0, 0, 0, () => h.level >= 1)).toBe(true); expect(h.word).toBe('hanging at level 1'); expect(m.totals(false).red).toBe(3); expect(rules(m)).toEqual([]);
+  });
+  it('catches the ladder for a driver who is already holding UP', () => {
+    const d = (POST * Math.SQRT1_2) / IN + RUNG_T / IN + 7.25 + 10, { m } = clear([['red', [-d * Math.SQRT1_2, -d * Math.SQRT1_2, 45]]]); const r = s!.sim.robots[0], h = partsOf(r).climb!;
+    expect(h.near(true)).toBe(null); expect(run(14, 80, BTN.UP, 0, () => h.level >= 3)).toBe(true); run(0.05); expect(h.word).toBe('hanging at level 3'); expect(m.level(r)).toBe(3); expect(rules(m)).toEqual([]);
+  });
   it('hooks a goal with the doinker, pulls it along and lets go, all with B', () => {
     const { m, w } = clear([['red', [-20, 40, 90]]], false, LADY_BROWN), D = partsOf(s!.sim.robots[0]).doinker!, gx = () => s!.sim.state(w.goals[0]).p[0] / IN; goalAt(w, 0, -20 + 7.25 + 7, 45.4); run(0.1); press(BTN.B); run(0.5); expect(D.goal).toBe(w.goals[0]); const was = gx(); run(0.8, -60); run(0.4); expect(was - gx()).toBeGreaterThan(8);
     press(BTN.B); run(0.4); expect(D.goal).toBe(null); const now = gx(); run(0.6, -60); expect(Math.abs(gx() - now)).toBeLessThan(2); expect(rules(m)).toEqual([]);
@@ -162,6 +180,14 @@ describe('routines', () => {
   const play = (r: Routine, a: Alliance, kind: MatchKind, config = ALL_ROUND) => { const q = forAlliance(r, a); s = new Session(mj, { game: 'highstakes', kind, seed: 3, entries: [{ config, alliance: a, x: q.start.x * IN, y: q.start.y * IN, heading: q.start.heading, routine: q, driver: 'none' }] }); s.play.start(); const m = s.play as unknown as HighMatch; while (m.phase !== 'pause' && m.phase !== 'done') s.tick(); return m; };
   it.each<Alliance>(['red', 'blue'])('earns the win point alone, for %s', a => { expect(checkRoutine(WIN_POINT, ALL_ROUND)).toEqual([]); const m = play(WIN_POINT, a, 'h2h'); expect(rules(m)).toEqual([]); expect(m.awp[a]).toBe(true); expect(m.awp[a === 'red' ? 'blue' : 'red']).toBe(false); });
   it('scores 54 in the skills run: three goals in corners and the top of the ladder', () => { const m = play(SKILLS, 'red', 'skills-auton'); expect(rules(m)).toEqual([]); expect(m.final!.red).toBeGreaterThanOrEqual(50); expect(m.level(s!.sim.robots[0])).toBe(3); }, 60000);
+  it('climbs to the top in autonomous and keeps its climb points, for both alliances', () => {
+    expect(checkRoutine(AUTO_CLIMB, ALL_ROUND)).toEqual([]);
+    for (const a of ['red', 'blue'] as const) {
+      const m = play(AUTO_CLIMB, a, 'h2h'), r = s!.sim.robots[0]; expect(m.level(r), a).toBe(3); expect(m.totals(false)[a], a).toBe(12);
+      expect(m.tasks()![a].find(q => q.text === 'A robot touches the ladder')?.ok, a).toBe(true); expect(rules(m)).toEqual([]);
+      s!.dispose(); s = null;
+    }
+  }, 60000);
   it('scores on both neutral stakes in the skills run for the small hang', () => { const m = play(SKILLS_STAKES, 'red', 'skills-auton', LADY_BROWN); expect(rules(m)).toEqual([]); expect(m.final!.red).toBeGreaterThanOrEqual(45); expect(m.board().stakes.filter(q => q.kind === 'neutral').map(q => q.top)).toEqual(['R', 'R']); }, 60000);
   it.each(['red', 'blue'] as const)('wins the goal on the line with the goal rush, as %s', a => { const m = play(GOAL_RUSH, a, 'h2h', LADY_BROWN); expect(rules(m)).toEqual([]); expect(m.board().stakes[4].rings.length).toBeGreaterThanOrEqual(1); expect(m.totals(false)[a]).toBeGreaterThanOrEqual(4); }, 60000);
   it('offers the right step for what was clicked', () => {

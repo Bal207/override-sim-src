@@ -12,7 +12,7 @@ import { AUTON_HALF, CAP, CORNER, CORNERS, FIXED, FOOT, GOAL, LADDER_TOP, PIPE, 
 import type { HighBoard } from './match.ts';
 
 const LIME = '#cedc00', RED = '#d22631', BLUE = '#0077c8', BLACK = '#262628', GREY = '#6e7275';
-const look = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, ...o }), up = (g: THREE.BufferGeometry, z = 0) => g.rotateX(Math.PI / 2).translate(0, 0, z);
+const look = (color: string, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.48, clearcoat: 0.22, clearcoatRoughness: 0.34, ...o }), up = (g: THREE.BufferGeometry, z = 0) => g.rotateX(Math.PI / 2).translate(0, 0, z);
 const pipe = (r: number, from: number, to: number, below = r) => up(new THREE.CylinderGeometry(r, below, to - from, 20, 1), (from + to) / 2);
 
 // ---------- the model ----------
@@ -83,10 +83,10 @@ export const HIGH_STAKES_UI: GameUi = {
   noun: p => (p.kind === 'ring' ? (p.color === 'R' ? 'red ring' : 'blue ring') : 'mobile goal'),
   setup(t) {
     const rings = t.pieces('ring').map(r => r.body), goals = t.pieces('goal').map(g => g.body), tint = t.pieces('ring').map(r => (r.color === 'R' ? RED : BLUE));
-    const ring = rings.length ? t.many(new THREE.TorusGeometry(RING.R, RING.r, 16, 36), look('#ffffff', { roughness: 0.42 }), rings, tint) : null, goal = goals.length ? t.many(goalPlain(), look(LIME), goals) : null, was = (ring ?? goal)?.parent;
+    const ring = rings.length ? t.many(new THREE.TorusGeometry(RING.R, RING.r, 20, 48), look('#ffffff', { roughness: 0.38, clearcoat: 0.42, clearcoatRoughness: 0.26 }), rings, tint) : null, goal = goals.length ? t.many(goalPlain(), look(LIME, { roughness: 0.42, clearcoat: 0.34 }), goals) : null, was = (ring ?? goal)?.parent;
     cad().then(c => {
       if (!was || (ring ?? goal)!.parent !== was) return; if (ring) { ring.geometry.dispose(); ring.geometry = c.ring.clone(); }
-      if (goal) c.goal.forEach((o, i) => { const m = (o.material as THREE.Material).clone(); if (i) t.many(o.geometry.clone(), m, goals).instanceMatrix.copy(goal.instanceMatrix); else { goal.geometry.dispose(); (goal.material as THREE.Material).dispose(); goal.geometry = o.geometry.clone(); goal.material = m; } });
+      if (goal) c.goal.forEach((o, i) => { const m = (o.material as THREE.Material).clone(); if (m instanceof THREE.MeshStandardMaterial) { m.roughness = Math.min(m.roughness, 0.48); m.envMapIntensity = 1.1; } if (i) t.many(o.geometry.clone(), m, goals).instanceMatrix.copy(goal.instanceMatrix); else { goal.geometry.dispose(); (goal.material as THREE.Material).dispose(); goal.geometry = o.geometry.clone(); goal.material = m; } });
     }).catch(sorry);
   },
 };

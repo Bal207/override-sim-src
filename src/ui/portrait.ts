@@ -13,9 +13,10 @@ let r: THREE.WebGLRenderer | null = null, open = false, busy = false, up: { key:
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.05, 20), floor = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.ShadowMaterial({ opacity: 0.32 }));
 
 function studio() {
-  if (r) return r; r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(SIZE, SIZE, false); r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping;
-  scene.environment = hall(r); scene.environmentIntensity = 0.85; const sun = new THREE.DirectionalLight('#fff', 2.3); sun.position.set(1.4, -0.9, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.003; Object.assign(sun.shadow.camera, { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.5, far: 5 });
-  floor.receiveShadow = true; cam.up.set(0, 0, 1); scene.add(sun, new THREE.HemisphereLight('#fff', '#8d9599', 0.7), floor); return r;
+  if (r) return r; r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(SIZE, SIZE, false); r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04;
+  scene.environment = hall(r); scene.environmentIntensity = 0.9; const sun = new THREE.DirectionalLight('#fff', 2.35); sun.position.set(1.4, -0.9, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.003; sun.shadow.radius = 3.5; Object.assign(sun.shadow.camera, { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.5, far: 5 });
+  const fill = new THREE.DirectionalLight('#c4ddff', 0.42); fill.position.set(-1.8, -0.8, 1.6); const rim = new THREE.DirectionalLight('#fff0d6', 0.55); rim.position.set(-0.6, 1.8, 2.2);
+  floor.receiveShadow = true; cam.up.set(0, 0, 1); scene.add(sun, fill, rim, new THREE.HemisphereLight('#f7faff', '#8d9599', 0.65), floor); return r;
 }
 /** Puts this robot in the studio, unless it is there already. */
 function stand(c: RobotConfig, side: Side, key: string) {
