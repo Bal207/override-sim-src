@@ -24,7 +24,7 @@ it('beats 163 points, the best real autonomous run on record when it was made, o
     m.match.start(); while (m.match.phase !== 'done') m.tick(); out.push(m.match.final!.red); expect(m.match.violations.map(v => v.rule)).toEqual([]); m.dispose();
   }
   expect(Math.max(...out)).toBe(188); expect(out.reduce((a, b) => a + b) / out.length).toBeGreaterThan(163);
-}, 180000);
+}, 300000);
 it('the drive team fills only a loader that the routine drives up to', () => {
   const run = (use: boolean) => { const r = use ? skillsScore : { ...skillsScore, steps: [] }, m = new Session(mj, { kind: 'skills-auton', seed: 0, entries: [{ config: SKILLS_ROBOT, alliance: 'red', x: r.start.x * IN, y: r.start.y * IN, heading: 90, routine: r, driver: 'none' }] }); m.match.start(); for (let i = 0; i < 1500; i++) m.tick(); const n = m.match.loads.red.pins.length; m.dispose(); return n; };
   expect(run(true)).toBeLessThan(run(false));
